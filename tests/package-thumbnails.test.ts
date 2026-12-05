@@ -163,10 +163,13 @@ describe('thumbnail surfaces', () => {
   });
 
   it('keeps the leading catalog column without any shard refinement', () => {
+    const icThumb = read('src/components/catalog/CatalogIcThumbnail.svelte');
     expect(catalog).toContain('w-12 px-2 py-2 font-medium">Outline');
-    expect(catalog).toContain('<PackageThumbnail');
-    expect(catalog).toContain('geometry={thumbnailGeometryFromIndex(entry)} size={44}');
+    expect(catalog).toContain('<CatalogIcThumbnail');
+    expect(catalog).toContain('geometry={thumbnailGeometryFromIndex(entry)}');
+    expect(catalog).toContain('size={44}');
     expect(catalog).toContain('{entry.vendor}');
+    expect(icThumb).toContain('<PackageThumbnail');
     for (const stale of [
       'IntersectionObserver',
       'observeRow',

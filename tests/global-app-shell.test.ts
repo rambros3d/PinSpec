@@ -442,7 +442,8 @@ describe('catalog route', () => {
   });
 
   it('leads each dense result row with a decorative package thumbnail', () => {
-    expect(page).toContain('<PackageThumbnail');
+    expect(page).toContain('<CatalogIcThumbnail');
+    expect(read('src/components/catalog/CatalogIcThumbnail.svelte')).toContain('<PackageThumbnail');
     expect(page).toContain('size={44}');
     expect(page).toContain('Outline');
     expect(page).toContain('thumbnailGeometryFromIndex(entry)');

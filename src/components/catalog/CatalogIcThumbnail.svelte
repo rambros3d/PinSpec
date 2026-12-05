@@ -16,9 +16,16 @@
   let { partId, geometry, size = 44 }: Props = $props();
 
   let containerEl = $state<HTMLDivElement | null>(null);
+  let imgEl = $state<HTMLImageElement | null>(null);
   let imageUrl = $state<string | null>(null);
   let imageLoaded = $state(false);
   let imageFailed = $state(false);
+
+  $effect(() => {
+    if (imgEl && imageUrl && !imageFailed && imgEl.complete && imgEl.naturalWidth > 0) {
+      imageLoaded = true;
+    }
+  });
 
   $effect(() => {
     const currentPartId = partId;
@@ -92,6 +99,7 @@
   </div>
   {#if imageUrl && !imageFailed}
     <img
+      bind:this={imgEl}
       src={imageUrl}
       alt=""
       aria-hidden="true"

@@ -38,20 +38,26 @@ describe('UX completion surfaces', () => {
     expect(read('src/pages/WorkspacePage.svelte')).not.toContain('matchMedia');
   });
 
-  it('sorts catalog results and links each part directly', () => {
+  it('sorts catalog results via column headings and links each part directly', () => {
     const page = read('src/pages/CatalogPage.svelte');
     for (const token of [
-      "import { sortCatalogEntries, type CatalogSortField }",
+      'nextCatalogSort',
+      'sortCatalogEntries',
       "let sortBy = $state<CatalogSortField>('part')",
-      'sortCatalogEntries(results, sortBy)',
-      'aria-label="Sort catalog results"',
+      "let sortDir = $state<CatalogSortDirection>('asc')",
+      'sortCatalogEntries(results, sortBy, sortDir)',
+      'aria-sort={ariaSortFor(col.field)}',
+      'onclick={() => toggleSort(col.field)}',
       '{#each sortedResults as entry (entry.id)}',
       'href={`#/mcu/${encodeURIComponent(entry.id)}`}',
-      'Flash / RAM (KB)',
-      "{entry.flashKb ?? '—'} / {entry.ramKb ?? '—'}",
+      "label: 'Flash (KB)'",
+      "label: 'RAM (KB)'",
+      "{entry.flashKb ?? '—'}",
+      "{entry.ramKb ?? '—'}",
     ]) {
       expect(page, token).toContain(token);
     }
+    expect(page).not.toContain('aria-label="Sort catalog results"');
     expect(read('src/state/discovery-preferences.svelte.ts')).not.toContain('sortBy');
     expect(read('src/core/exporters/json.ts')).not.toContain('sortBy');
     expect(read('src/core/url-state.ts')).not.toContain('sortBy');

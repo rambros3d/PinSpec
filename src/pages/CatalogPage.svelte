@@ -1,10 +1,17 @@
 <script lang="ts">
+  import AltArrowDown from '@solar-icons/svelte/bold-duotone/alt-arrow-down';
+  import AltArrowUp from '@solar-icons/svelte/bold-duotone/alt-arrow-up';
   import Cpu from '@solar-icons/svelte/bold-duotone/cpu';
   import Search from '@solar-icons/svelte/bold-duotone/magnifier';
   import X from '@solar-icons/svelte/bold-duotone/close';
   import { onMount } from 'svelte';
-  import PackageThumbnail from '../components/catalog/PackageThumbnail.svelte';
-  import { sortCatalogEntries, type CatalogSortField } from '../core/catalog-sort';
+  import CatalogIcThumbnail from '../components/catalog/CatalogIcThumbnail.svelte';
+  import {
+    nextCatalogSort,
+    sortCatalogEntries,
+    type CatalogSortDirection,
+    type CatalogSortField,
+  } from '../core/catalog-sort';
   import { thumbnailGeometryFromIndex } from '../core/package-thumbnail';
   import {
     buildVendorTabs,
@@ -15,10 +22,26 @@
   import { discoveryPreferences } from '../state/discovery-preferences.svelte';
   import { router } from '../state/router.svelte';
 
+  const SORT_COLUMNS: ReadonlyArray<{
+    field: CatalogSortField;
+    label: string;
+    thClass: string;
+    alignRight?: boolean;
+  }> = [
+    { field: 'part', label: 'Part', thClass: 'px-4 py-2' },
+    { field: 'vendor', label: 'Vendor', thClass: 'px-2 py-2' },
+    { field: 'family', label: 'Family', thClass: 'px-2 py-2' },
+    { field: 'package', label: 'Package', thClass: 'px-2 py-2' },
+    { field: 'pins', label: 'Pins', thClass: 'px-2 py-2 text-right', alignRight: true },
+    { field: 'flash', label: 'Flash (KB)', thClass: 'px-2 py-2 text-right', alignRight: true },
+    { field: 'ram', label: 'RAM (KB)', thClass: 'px-2 py-2 text-right', alignRight: true },
+  ];
+
   /* Discovery filters are localStorage-only preferences, never shareable. */
   const filters = discoveryPreferences.catalog;
   /* Sort order is transient view state; it never enters any persisted schema. */
   let sortBy = $state<CatalogSortField>('part');
+  let sortDir = $state<CatalogSortDirection>('asc');
 
   const vendorTabs = $derived(buildVendorTabs(catalogStore.meta, catalogStore.index));
   const familyOptions = $derived(catalogFamilies(catalogStore.index));
@@ -31,7 +54,7 @@
       500,
     ),
   );
-  const sortedResults = $derived(sortCatalogEntries(results, sortBy));
+  const sortedResults = $derived(sortCatalogEntries(results, sortBy, sortDir));
   const hasFilters = $derived(
     filters.query.trim().length > 0 ||
       filters.vendor !== 'all' ||
@@ -41,6 +64,17 @@
 
   function resetFilters(): void {
     filters.reset();
+  }
+
+  function toggleSort(field: CatalogSortField): void {
+    const next = nextCatalogSort(sortBy, sortDir, field);
+    sortBy = next.field;
+    sortDir = next.direction;
+  }
+
+  function ariaSortFor(field: CatalogSortField): 'ascending' | 'descending' | 'none' {
+    if (sortBy !== field) return 'none';
+    return sortDir === 'asc' ? 'ascending' : 'descending';
   }
 
   onMount(() => {
@@ -102,15 +136,6 @@
             {/each}
           </select>
         </label>
-        <label class="inline-flex items-center gap-1 text-base-content/60">
-          Sort
-          <select bind:value={sortBy} class="select select-sm" aria-label="Sort catalog results">
-            <option value="part">Part</option>
-            <option value="pins">Pins</option>
-            <option value="flash">Flash</option>
-            <option value="ram">RAM</option>
-          </select>
-        </label>
       </div>
     </section>
 
@@ -135,12 +160,28 @@
             <thead class="bg-base-200 text-[11px] text-base-content/60 uppercase tracking-wide">
               <tr>
                 <th class="w-12 px-2 py-2 font-medium">Outline</th>
-                <th class="px-4 py-2 font-medium">Part</th>
-                <th class="px-2 py-2 font-medium">Vendor</th>
-                <th class="px-2 py-2 font-medium">Family</th>
-                <th class="px-2 py-2 font-medium">Package</th>
-                <th class="px-2 py-2 font-medium">Pins</th>
-                <th class="px-2 py-2 font-medium">Flash / RAM (KB)</th>
+                {#each SORT_COLUMNS as col (col.field)}
+                  <th class={`${col.thClass} font-medium`} aria-sort={ariaSortFor(col.field)}>
+                    <button
+                      type="button"
+                      onclick={() => toggleSort(col.field)}
+                      class={`inline-flex items-center gap-1 uppercase tracking-wide transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info cursor-pointer ${
+                        col.alignRight ? 'justify-end' : ''
+                      } ${sortBy === col.field ? 'text-foreground font-semibold' : 'text-base-content/60'}`}
+                    >
+                      <span>{col.label}</span>
+                      {#if sortBy === col.field}
+                        {#if sortDir === 'asc'}
+                          <AltArrowUp class="size-3.5 shrink-0" aria-hidden="true" />
+                        {:else}
+                          <AltArrowDown class="size-3.5 shrink-0" aria-hidden="true" />
+                        {/if}
+                      {:else}
+                        <AltArrowDown class="size-3.5 shrink-0 opacity-25" aria-hidden="true" />
+                      {/if}
+                    </button>
+                  </th>
+                {/each}
                 <th class="px-2 py-2"></th>
               </tr>
             </thead>
@@ -148,7 +189,11 @@
               {#each sortedResults as entry (entry.id)}
                 <tr class="border-t border-base-300">
                   <td class="w-12 px-2 py-2">
-                    <PackageThumbnail geometry={thumbnailGeometryFromIndex(entry)} size={44} />
+                    <CatalogIcThumbnail
+                      partId={entry.id}
+                      geometry={thumbnailGeometryFromIndex(entry)}
+                      size={44}
+                    />
                   </td>
                   <td class="px-4 py-2">
                     <a
@@ -166,9 +211,12 @@
                   <td class="px-2 py-2 font-mono text-base-content/60">{entry.vendor}</td>
                   <td class="px-2 py-2 font-mono text-base-content/60">{entry.family}</td>
                   <td class="px-2 py-2 font-mono text-foreground">{entry.package}</td>
-                  <td class="px-2 py-2 font-mono-tabular text-base-content/60">{entry.pinCount}</td>
-                  <td class="px-2 py-2 font-mono-tabular text-base-content/60">
-                    {entry.flashKb ?? '—'} / {entry.ramKb ?? '—'}
+                  <td class="px-2 py-2 text-right font-mono-tabular text-base-content/60">{entry.pinCount}</td>
+                  <td class="px-2 py-2 text-right font-mono-tabular text-base-content/60">
+                    {entry.flashKb ?? '—'}
+                  </td>
+                  <td class="px-2 py-2 text-right font-mono-tabular text-base-content/60">
+                    {entry.ramKb ?? '—'}
                   </td>
                   <td class="px-2 py-2 text-right">
                     <button

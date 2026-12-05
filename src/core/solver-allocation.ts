@@ -9,8 +9,8 @@ import {
   isMatrixCandidateLegal,
   matrixElectricalPenalty,
   orderPeripheralsByPlacement,
-  placementAffinityForPin,
   type MatrixLegalityContext,
+  type PinGeometryMap,
   type PlacementAffinityContext,
 } from './placement';
 import { getChipMuxModel, isFlexibleRoutingMux } from './types';
@@ -338,15 +338,17 @@ export function reallocatePeripheralPlacement(
   peripheral: string,
   preference?: PinPlacementPreference | null,
   signalNames?: readonly string[],
+  sharedGeometry?: PinGeometryMap,
+  sharedSignalPinCounts?: Map<string, number>,
 ): WorkspaceState {
   const next = cloneWorkspaceState(state);
   const effectivePreference =
     preference === undefined ? state.placement?.[peripheral] : preference;
   const context: PlacementAffinityContext = {
     preference: effectivePreference,
-    geometry: buildPinGeometryMap(chip),
+    geometry: sharedGeometry ?? buildPinGeometryMap(chip),
   };
-  const signalPinCounts = computeSignalPinCounts(chip);
+  const signalPinCounts = sharedSignalPinCounts ?? computeSignalPinCounts(chip);
 
   /** Assignment and custom label captured before an unlocked pin is released. */
   interface PriorPlacement {
@@ -461,21 +463,39 @@ export function reallocateMatrixPlacement(
   peripheral: string,
   preference?: PinPlacementPreference | null,
   signalNames?: readonly string[],
+  sharedGeometry?: PinGeometryMap,
+  sharedSignalPinCounts?: Map<string, number>,
 ): WorkspaceState {
   if (!isFlexibleRoutingMux(getChipMuxModel(chip))) {
-    return reallocatePeripheralPlacement(chip, state, peripheral, preference, signalNames);
+    return reallocatePeripheralPlacement(
+      chip,
+      state,
+      peripheral,
+      preference,
+      signalNames,
+      sharedGeometry,
+      sharedSignalPinCounts,
+    );
   }
 
   const next = cloneWorkspaceState(state);
   const effectivePreference = preference === undefined ? state.placement?.[peripheral] : preference;
-  const affinityContext: PlacementAffinityContext = {
+  const affinityContext: PlacementAffinityContext & { skipMatrixOverlapTags: boolean } = {
     preference: effectivePreference,
-    geometry: buildPinGeometryMap(chip),
+    geometry: sharedGeometry ?? buildPinGeometryMap(chip),
+    skipMatrixOverlapTags: true,
   };
-  const signalPinCounts = computeSignalPinCounts(chip);
+  const signalPinCounts = sharedSignalPinCounts ?? computeSignalPinCounts(chip);
+
+  interface PriorPlacement {
+    pos: string;
+    assignment: PinAssignment;
+    label: string | undefined;
+  }
 
   const satisfied = new Set<string>();
   const signals = new Set<string>(signalNames ?? []);
+  const priorBySignal = new Map<string, PriorPlacement>();
   for (const [pos, asgn] of Object.entries(state.assignments)) {
     if (asgn.peripheral !== peripheral) continue;
     if (next.locked[pos]) {
@@ -483,6 +503,9 @@ export function reallocateMatrixPlacement(
       continue;
     }
     signals.add(asgn.signal);
+    if (!priorBySignal.has(asgn.signal)) {
+      priorBySignal.set(asgn.signal, { pos, assignment: asgn, label: state.labels[pos] });
+    }
     delete next.assignments[pos];
   }
   if (signals.size === 0) return next;
@@ -520,7 +543,8 @@ export function reallocateMatrixPlacement(
         const match = pinSupportsSignal(pin, peripheral, signal);
         if (!match) continue;
         const penalty = matrixElectricalPenalty(pin, chip, next, peripheral, signal);
-        const affinity = placementAffinityForPin(pin, chip, effectivePreference, affinityContext);
+        // computePinScarcityScore includes placementAffinityForPin once and skips
+        // overlapping strapping/flash/psram penalties already counted in `penalty`.
         const scarcity = computePinScarcityScore(
           pin,
           chip,
@@ -529,7 +553,7 @@ export function reallocateMatrixPlacement(
           peripheral,
           affinityContext,
         );
-        const score = penalty + affinity + scarcity;
+        const score = penalty + scarcity;
         options.push({
           key: pin.pos,
           resource: match.resourceId,
@@ -548,9 +572,11 @@ export function reallocateMatrixPlacement(
     );
 
   const search = searchBacktracking(groups);
+  const finalPosBySignal = new Map<string, string>();
   for (const pick of search.picks) {
     const candidate = pick.option?.item;
     if (!candidate) continue;
+    finalPosBySignal.set(pick.signal, candidate.pin.pos);
     next.assignments[candidate.pin.pos] = {
       ...candidate.sig,
       peripheral,
@@ -559,14 +585,40 @@ export function reallocateMatrixPlacement(
     };
   }
 
+  for (const [signal, prior] of priorBySignal) {
+    if (finalPosBySignal.has(signal)) continue;
+    if (next.assignments[prior.pos]) continue;
+    finalPosBySignal.set(signal, prior.pos);
+    next.assignments[prior.pos] = prior.assignment;
+  }
+
+  if (priorBySignal.size > 0) {
+    const releasedPos = new Set([...priorBySignal.values()].map((entry) => entry.pos));
+    const labels: Record<string, string> = {};
+    for (const [pos, label] of Object.entries(state.labels)) {
+      if (!releasedPos.has(pos)) labels[pos] = label;
+    }
+    for (const [signal, prior] of priorBySignal) {
+      if (prior.label === undefined) continue;
+      const targetPos = finalPosBySignal.get(signal);
+      if (targetPos) labels[targetPos] = prior.label;
+    }
+    next.labels = labels;
+  }
+
   return next;
 }
 
-/** Reallocate enabled peripherals in strict ring order (high priority first). */
+/**
+ * Reallocate enabled peripherals in strict ring order (high priority first),
+ * displacing lower-ring or unplaced unlocked peripherals while keeping locked
+ * pins, manual GPIO assignments, and custom net labels intact.
+ */
 export function reallocatePlacementOrdered(
   chip: ChipData,
   state: WorkspaceState,
   peripherals?: readonly string[],
+  priorityPeripheral?: string,
 ): WorkspaceState {
   const names =
     peripherals ??
@@ -578,36 +630,114 @@ export function reallocatePlacementOrdered(
           .filter((name) => name !== 'GPIO'),
       ]),
     );
-  // Clear every unlocked assignment up front so a high-ring peripheral can
-  // claim a pin currently held by a low-ring one.
+  const nameSet = new Set(names);
+
+  interface PriorEntry {
+    peripheral: string;
+    signal: string;
+    pos: string;
+    assignment: PinAssignment;
+    label: string | undefined;
+  }
+
+  // Clear every unlocked assignment up front so a high-ring peripheral (or the
+  // actively dragged peripheral within the same ring) can claim a pin held by
+  // a lower-priority or unplaced peripheral. Capture prior assignments and
+  // labels before clearing so moved pins retain their labels without collision.
   const signalsByPeripheral = new Map<string, Set<string>>();
+  const priorEntries: PriorEntry[] = [];
+  const releasedPos = new Set<string>();
   for (const [pos, asgn] of Object.entries(state.assignments)) {
-    if (!names.includes(asgn.peripheral)) continue;
+    if (!nameSet.has(asgn.peripheral)) continue;
+    if (state.locked[pos]) continue;
     const list = signalsByPeripheral.get(asgn.peripheral) ?? new Set<string>();
-    if (state.locked[pos]) list.add(`locked:${asgn.signal}`);
-    else list.add(asgn.signal);
+    list.add(asgn.signal);
     signalsByPeripheral.set(asgn.peripheral, list);
+    priorEntries.push({
+      peripheral: asgn.peripheral,
+      signal: asgn.signal,
+      pos,
+      assignment: asgn,
+      label: state.labels[pos],
+    });
+    releasedPos.add(pos);
   }
+
   let next = cloneWorkspaceState(state);
-  for (const [peripheral, signals] of signalsByPeripheral) {
-    for (const [pos, asgn] of Object.entries(next.assignments)) {
-      if (asgn.peripheral === peripheral && !next.locked[pos]) {
-        delete next.assignments[pos];
+  for (const pos of releasedPos) {
+    delete next.assignments[pos];
+    delete next.labels[pos];
+  }
+
+  const geometry = buildPinGeometryMap(chip);
+  const signalPinCounts = computeSignalPinCounts(chip);
+  const useFlexibleMux = isFlexibleRoutingMux(getChipMuxModel(chip));
+  const priorByKey = new Map<string, PriorEntry>();
+  for (const prior of priorEntries) {
+    const key = `${prior.peripheral}:${prior.signal}`;
+    if (!priorByKey.has(key)) priorByKey.set(key, prior);
+  }
+
+  for (const peripheral of orderPeripheralsByPlacement(names, state, priorityPeripheral)) {
+    const allSignals = Array.from(signalsByPeripheral.get(peripheral) ?? []);
+    if (allSignals.length === 0) continue;
+    const pref = state.placement?.[peripheral];
+    let signalsToPlace = allSignals;
+    if (!pref?.enabled) {
+      // Unplaced peripherals stay on their prior pins unless displaced by an
+      // enabled placement bubble, avoiding surprise shuffling of unrelated pins.
+      const displaced: string[] = [];
+      for (const signal of allSignals) {
+        const prior = priorByKey.get(`${peripheral}:${signal}`);
+        if (prior && !next.assignments[prior.pos]) {
+          next.assignments[prior.pos] = prior.assignment;
+        } else {
+          displaced.push(signal);
+        }
       }
+      signalsToPlace = displaced;
     }
-    signalsByPeripheral.set(
-      peripheral,
-      new Set(Array.from(signals).filter((signal) => !signal.startsWith('locked:'))),
-    );
+    if (signalsToPlace.length === 0) continue;
+    next = useFlexibleMux
+      ? reallocateMatrixPlacement(
+          chip,
+          next,
+          peripheral,
+          pref,
+          signalsToPlace,
+          geometry,
+          signalPinCounts,
+        )
+      : reallocatePeripheralPlacement(
+          chip,
+          next,
+          peripheral,
+          pref,
+          signalsToPlace,
+          geometry,
+          signalPinCounts,
+        );
   }
-  for (const peripheral of orderPeripheralsByPlacement(names, state)) {
-    next = reallocatePeripheralPlacement(
-      chip,
-      next,
-      peripheral,
-      state.placement?.[peripheral],
-      Array.from(signalsByPeripheral.get(peripheral) ?? []),
-    );
+
+  // Restore any unallocated prior signal if its original pin remained free,
+  // and re-attach custom labels to each signal's final pin position.
+  const finalPosByKey = new Map<string, string>();
+  for (const [pos, asgn] of Object.entries(next.assignments)) {
+    if (!nameSet.has(asgn.peripheral) || next.locked[pos]) continue;
+    const key = `${asgn.peripheral}:${asgn.signal}`;
+    if (!finalPosByKey.has(key)) finalPosByKey.set(key, pos);
   }
+  for (const prior of priorEntries) {
+    const key = `${prior.peripheral}:${prior.signal}`;
+    if (!finalPosByKey.has(key) && !next.assignments[prior.pos]) {
+      next.assignments[prior.pos] = prior.assignment;
+      finalPosByKey.set(key, prior.pos);
+    }
+    if (prior.label !== undefined) {
+      const targetPos = finalPosByKey.get(key);
+      if (targetPos) next.labels[targetPos] = prior.label;
+    }
+  }
+
   return next;
 }

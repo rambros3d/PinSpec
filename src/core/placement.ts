@@ -46,6 +46,31 @@ export function angularGap(a: number, b: number): number {
   return Math.min(diff, 360 - diff);
 }
 
+/**
+ * Convert a stored canonical package-space angle into its screen polar angle.
+ * Clockwise package rotation subtracts from standard counter-clockwise polar
+ * angles, while display-only overlay rotation adds directly.
+ */
+export function displayAngleForPlacement(
+  storedAngle: number,
+  packageRotation = 0,
+  overlayRotation = 0,
+): number {
+  return normalizeAngle(storedAngle - packageRotation + overlayRotation);
+}
+
+/**
+ * Convert a screen pointer polar angle back into a canonical package-space
+ * angle, inverting `displayAngleForPlacement`.
+ */
+export function storedAngleFromDisplay(
+  displayAngle: number,
+  packageRotation = 0,
+  overlayRotation = 0,
+): number {
+  return normalizeAngle(displayAngle + packageRotation - overlayRotation);
+}
+
 /** Validate one untrusted persisted placement preference against current rings. */
 export function parsePinPlacementPreference(value: unknown): PinPlacementPreference | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -109,34 +134,60 @@ function fallbackSides(packageInfo: PackageInfo): [number, number, number, numbe
   return [left, bottom, right, Math.max(0, n - left - bottom - right)];
 }
 
-function perimeterGeometry(pins: PinInfo[], packageInfo: PackageInfo): PinGeometryMap {
-  const sides = packageInfo.sides ?? fallbackSides(packageInfo);
-  const [left, bottom, right, top] = sides.map((n) => Math.max(0, n)) as [
-    number,
-    number,
-    number,
-    number,
-  ];
-  const total = left + bottom + right + top;
-  const byPos = new Map<string, PinGeometry>();
-  let maxRadius = 1;
+function sortPerimeterPins(pins: readonly PinInfo[]): PinInfo[] {
+  return [...pins].sort((a, b) => {
+    const na = Number.parseInt(a.pos, 10);
+    const nb = Number.parseInt(b.pos, 10);
+    if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+    return a.pos.localeCompare(b.pos, undefined, { numeric: true });
+  });
+}
 
-  for (const [index, pin] of pins.entries()) {
+function resolvePerimeterSides(
+  pinCount: number,
+  packageInfo: PackageInfo,
+): [number, number, number, number] {
+  const packageName = (packageInfo.name ?? '').toUpperCase();
+  const twoSidedPackage = /SOP|SOIC|SSOP|DIP|SO-/.test(packageName);
+  const declaredSides = packageInfo.sides ?? fallbackSides(packageInfo);
+  const rawSides =
+    twoSidedPackage && (declaredSides[1] > 0 || declaredSides[3] > 0)
+      ? [Math.ceil(pinCount / 2), 0, Math.floor(pinCount / 2), 0]
+      : declaredSides;
+  return rawSides.map((n) => Math.max(0, n)) as [number, number, number, number];
+}
+
+function perimeterGeometry(pins: PinInfo[], packageInfo: PackageInfo): PinGeometryMap {
+  const orderedPins = sortPerimeterPins(pins);
+  const [left, bottom, right, top] = resolvePerimeterSides(orderedPins.length, packageInfo);
+  const total = left + bottom + right + top;
+  const isTwoSided = bottom === 0 && top === 0;
+  const maxVertical = Math.max(left, right, 1);
+  const maxHorizontal = Math.max(bottom, top, 1);
+  const maxDim = Math.max(maxVertical, maxHorizontal);
+  const halfW = isTwoSided
+    ? Math.min(1, Math.max(0.45, 6 / Math.max(6, maxVertical)))
+    : maxHorizontal / maxDim;
+  const halfH = isTwoSided ? 1 : maxVertical / maxDim;
+  const byPos = new Map<string, PinGeometry>();
+  let maxRadius = 1e-6;
+
+  for (const [index, pin] of orderedPins.entries()) {
     const i = total > 0 ? index % total : 0;
-    let x = -1;
-    let y = 1;
+    let x = -halfW;
+    let y = halfH;
     if (i < left) {
-      x = -1;
-      y = 1 - (2 * (i + 0.5)) / Math.max(1, left);
+      x = -halfW;
+      y = halfH - (2 * halfH * (i + 0.5)) / Math.max(1, left);
     } else if (i < left + bottom) {
-      x = -1 + (2 * (i - left + 0.5)) / Math.max(1, bottom);
-      y = -1;
+      x = -halfW + (2 * halfW * (i - left + 0.5)) / Math.max(1, bottom);
+      y = -halfH;
     } else if (i < left + bottom + right) {
-      x = 1;
-      y = -1 + (2 * (i - left - bottom + 0.5)) / Math.max(1, right);
+      x = halfW;
+      y = -halfH + (2 * halfH * (i - left - bottom + 0.5)) / Math.max(1, right);
     } else {
-      x = 1 - (2 * (i - left - bottom - right + 0.5)) / Math.max(1, top);
-      y = 1;
+      x = halfW - (2 * halfW * (i - left - bottom - right + 0.5)) / Math.max(1, top);
+      y = halfH;
     }
     const radius = Math.hypot(x, y);
     maxRadius = Math.max(maxRadius, radius);
@@ -148,23 +199,37 @@ function perimeterGeometry(pins: PinInfo[], packageInfo: PackageInfo): PinGeomet
       y,
     });
   }
-  return { byPos, maxRadius };
+  return { byPos, maxRadius: Math.max(1, maxRadius) };
 }
 
 function gridGeometry(pins: PinInfo[], packageInfo: PackageInfo): PinGeometryMap {
   const n = pins.length;
-  const rowCount = packageInfo.rows?.length || Math.max(1, Math.ceil(Math.sqrt(n)));
-  const colCount = packageInfo.cols?.length || Math.max(1, Math.ceil(n / rowCount));
+  const rows = packageInfo.rows ?? [];
+  const cols = packageInfo.cols ?? [];
+  const rowCount = rows.length || Math.max(1, Math.ceil(Math.sqrt(n)));
+  const colCount = cols.length || Math.max(1, Math.ceil(n / rowCount));
+  const rowIndex = new Map<string, number>(rows.map((r, i) => [r, i]));
+  const colIndex = new Map<number, number>(cols.map((c, i) => [c, i]));
   const xCenter = (colCount - 1) / 2;
   const yCenter = (rowCount - 1) / 2;
+  const scale = Math.max(1, xCenter, yCenter);
   const byPos = new Map<string, PinGeometry>();
-  let maxRadius = 1;
+  let maxRadius = 1e-6;
 
   for (const [index, pin] of pins.entries()) {
-    const row = Math.floor(index / colCount);
-    const col = index % colCount;
-    const x = (col - xCenter) / Math.max(1, xCenter);
-    const y = (yCenter - row) / Math.max(1, yCenter);
+    let row = Math.floor(index / colCount);
+    let col = index % colCount;
+    const match = pin.pos.match(/^([A-Z]{1,2})(\d+)$/);
+    if (match) {
+      const ri = rowIndex.get(match[1]);
+      const ci = colIndex.get(Number.parseInt(match[2], 10));
+      if (ri !== undefined && ci !== undefined) {
+        row = ri;
+        col = ci;
+      }
+    }
+    const x = xCenter > 0 ? (col - xCenter) / scale : 0;
+    const y = yCenter > 0 ? (yCenter - row) / scale : 0;
     const radius = Math.hypot(x, y);
     maxRadius = Math.max(maxRadius, radius);
     byPos.set(pin.pos, {
@@ -175,7 +240,7 @@ function gridGeometry(pins: PinInfo[], packageInfo: PackageInfo): PinGeometryMap
       y,
     });
   }
-  return { byPos, maxRadius };
+  return { byPos, maxRadius: Math.max(1, maxRadius) };
 }
 
 /**
@@ -222,8 +287,9 @@ export interface PlacementAffinityContext {
 /**
  * Additive placement term; exactly zero when no preference is enabled. The
  * ring rank dominates every other term; within one ring the penalty is the
- * normalized Euclidean distance from the bubble to the pad centre, scaled into
- * 0-60 by the bubble radius plus the farthest pad-centre radius.
+ * Euclidean distance from the bubble to the pad centre normalized across the
+ * reachable span [bubble.radius - maxRadius, bubble.radius + maxRadius] into
+ * 0-60 so closer pads win cleanly across every ring.
  */
 export function placementAffinityForPin(
   pin: PinInfo,
@@ -239,8 +305,13 @@ export function placementAffinityForPin(
     (pinGeometry?.x ?? 0) - bubble.x,
     (pinGeometry?.y ?? 0) - bubble.y,
   );
-  const worstCase = Math.max(1e-6, bubble.radius + geometry.maxRadius);
-  const penalty = Math.min(1, distance / worstCase) * 60;
+  const minPossible = Math.max(0, bubble.radius - geometry.maxRadius);
+  const maxPossible = Math.max(minPossible + 1e-6, bubble.radius + geometry.maxRadius);
+  const normalized = Math.min(
+    1,
+    Math.max(0, (distance - minPossible) / (maxPossible - minPossible)),
+  );
+  const penalty = normalized * 60;
 
   const rank = PLACEMENT_RING_RANK[normalizePlacementRing(preference.ring) ?? 'low'] ?? 2;
   return rank * 10000 + penalty;
@@ -399,11 +470,14 @@ export function rankMatrixAlternates(
 /**
  * Stable peripheral order for placement-driven allocation: enabled high-ring
  * preferences first, then medium, then low; unconfigured peripherals keep
- * their original relative order at the end.
+ * their original relative order at the end. When `priorityPeripheral` is
+ * provided, it sorts ahead of other peripherals within the same ring without
+ * violating strict inter-ring priority.
  */
 export function orderPeripheralsByPlacement(
   peripherals: readonly string[],
   state: WorkspaceState,
+  priorityPeripheral?: string,
 ): string[] {
   const { preferences } = normalizePlacement(state);
   const originalIndex = new Map(peripherals.map((name, index) => [name, index]));
@@ -417,6 +491,10 @@ export function orderPeripheralsByPlacement(
       ? PLACEMENT_RING_RANK[normalizePlacementRing(pb.ring) ?? 'low']
       : Number.MAX_SAFE_INTEGER;
     if (ra !== rb) return ra - rb;
+    if (priorityPeripheral) {
+      if (a === priorityPeripheral && b !== priorityPeripheral) return -1;
+      if (b === priorityPeripheral && a !== priorityPeripheral) return 1;
+    }
     return (originalIndex.get(a) ?? 0) - (originalIndex.get(b) ?? 0);
   });
 }

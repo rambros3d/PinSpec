@@ -2,7 +2,7 @@ import { cloneWorkspaceState, createWorkspaceHistory, type HistoryStack } from '
 import { cycleRotationClockwise } from '../core/package-rotation';
 import { normalizeAngle } from '../core/placement';
 import { generateProjectName, normalizeProjectName } from '../core/project-name';
-import { getChipMuxModel, normalizePackageRotation, type PackageRotation } from '../core/types';
+import { normalizePackageRotation, type PackageRotation } from '../core/types';
 import {
   allocatePeripheralMode,
   applyOneHopFix,
@@ -11,8 +11,7 @@ import {
   evaluateWorkspace,
   findAlternatePins,
   pinSupportsSignal,
-  reallocateMatrixPlacement,
-  reallocatePeripheralPlacement,
+  reallocatePlacementOrdered,
   remapPinAssignment,
   togglePeripheralSignal,
 } from '../core/solver';
@@ -431,7 +430,8 @@ class WorkspaceStore {
   }
 
   /**
-   * Apply a placement preference and reallocate only that peripheral. Passing
+   * Apply a placement preference and reallocate in strict ring priority order
+   * (with the actively changed peripheral prioritized within its ring). Passing
    * `commit = false` previews a drag without filling undo history; the final
    * pointer-up calls `commitPlacement` for a single history entry.
    */
@@ -449,9 +449,7 @@ class WorkspaceStore {
     }
     if (Object.keys(next.placement).length === 0) delete next.placement;
     const result = this.chip
-      ? getChipMuxModel(this.chip) === 'gpio-matrix'
-        ? reallocateMatrixPlacement(this.chip, next, peripheral, preference)
-        : reallocatePeripheralPlacement(this.chip, next, peripheral, preference)
+      ? reallocatePlacementOrdered(this.chip, next, undefined, peripheral)
       : next;
     if (commit) {
       this.commit(result);

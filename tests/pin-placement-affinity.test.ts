@@ -13,6 +13,7 @@ import {
   buildPinGeometryMap,
   canonicalPinPlacementPreference,
   configuredPeripheralNames,
+  displayAngleForPlacement,
   placementBubblePoint,
   measuredSafeRadius,
   normalizeAngle,
@@ -21,6 +22,7 @@ import {
   orderPeripheralsByPlacement,
   parsePinPlacementPreference,
   placementAffinityForPin,
+  storedAngleFromDisplay,
   isMatrixCandidateLegal,
   matrixElectricalPenalty,
   rankMatrixAlternates,
@@ -1392,13 +1394,13 @@ describe('matrix placement helpers', () => {
       ...matrixChip(false),
       id: 'PENALTYGEOM',
       package: { name: 'SOP2', kind: 'perimeter', pinCount: 2, sides: [1, 0, 1, 0] },
-      // The first pin maps to the left edge (180 deg) and the second to the
-      // right edge (0 deg). Put the hazard on the angle-aligned pin.
+      // Sorted by physical pin number: pos 1 maps to the left edge (180 deg)
+      // and pos 2 to the right edge (0 deg). Put the hazard on the bubble-aligned pin.
       pins: [c1('2', [], 'CH0', 'ADC2'), c1('1', ['strapping', 'adc'], 'CH0', 'ADC2')],
     };
     const state = createEmptyWorkspace(c.id);
     state.peripheralModes.WIFI = 'sta';
-    state.placement = { ADC2: { angle: 0, ring: 'high', enabled: true } };
+    state.placement = { ADC2: { angle: 180, ring: 'high', enabled: true } };
     const alternates = rankMatrixAlternates(
       c.pins,
       c,
@@ -1612,11 +1614,9 @@ describe('matrix placement store dispatch', () => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps non-matrix chips on the shared backtracking reallocation path', () => {
+  it('routes placement updates through ring-ordered backtracking reallocation for all mux models', () => {
     const store = fs.readFileSync(path.join(ROOT, 'src/state/workspace.svelte.ts'), 'utf8');
-    expect(store).toContain("getChipMuxModel(this.chip) === 'gpio-matrix'");
-    expect(store).toContain('reallocateMatrixPlacement(this.chip, next, peripheral, preference)');
-    expect(store).toContain('reallocatePeripheralPlacement(this.chip, next, peripheral, preference)');
+    expect(store).toContain('reallocatePlacementOrdered(this.chip, next, undefined, peripheral)');
     const allocation = fs.readFileSync(
       path.join(ROOT, 'src/core/solver-allocation.ts'),
       'utf8',
@@ -1626,6 +1626,9 @@ describe('matrix placement store dispatch', () => {
     expect(reallocation).toContain('searchBacktracking(groups)');
     expect(reallocation).toContain('BacktrackingOption<PlacementCandidate>');
     expect(reallocation).not.toContain('const chosen = candidates[0]');
+    expect(allocation).toContain('isFlexibleRoutingMux(getChipMuxModel(chip))');
+    expect(allocation).toContain('reallocateMatrixPlacement(');
+    expect(allocation).toContain('reallocatePeripheralPlacement(');
     const baseline = reallocatePeripheralPlacement(chip, empty, 'SPI1', null);
     expect(baseline.assignments).toEqual({});
     expect(validateMatrixPlan(chip, baseline)).toEqual([]);
@@ -1651,7 +1654,7 @@ describe('placement bubble distance source contracts', () => {
       path.join(ROOT, 'src/core/solver-allocation.ts'),
       'utf8',
     );
-    expect(allocation.match(/geometry: buildPinGeometryMap\(chip\)/g)).toHaveLength(2);
+    expect(allocation.match(/buildPinGeometryMap\(chip\)/g)?.length).toBeGreaterThanOrEqual(2);
     expect(allocation).toContain('computePinScarcityScore(');
     expect(allocation).toContain('affinityContext');
 
@@ -1660,5 +1663,309 @@ describe('placement bubble distance source contracts', () => {
       /export interface PinPlacementPreference \{[\s\S]*?\n\}/)?.[0] ?? '';
     for (const field of ['angle:', 'ring:', 'enabled:']) expect(preference, field).toContain(field);
     expect(preference).not.toContain('bubble');
+  });
+});
+
+describe('distance-first scoring, geometry parity, rotation alignment, and displacement', () => {
+  it('assigns a nearby high-scarcity pin over a distant low-scarcity pin when placement is enabled', () => {
+    const denseChip = fixtureChip({
+      id: 'DENSE48',
+      package: { name: 'LQFP8', kind: 'perimeter', pinCount: 8, sides: [2, 2, 2, 2] },
+      pins: [
+        { pos: '1', name: 'VDD', type: 'power', signals: [] },
+        {
+          // Left edge (180 deg area): carries 5 unique unrelated signals (scarcity > 90)
+          pos: '2',
+          name: 'PA5',
+          type: 'io',
+          signals: [
+            { peripheral: 'SPI1', signal: 'SCK', af: 5 },
+            { peripheral: 'TIM2', signal: 'CH1', af: 1 },
+            { peripheral: 'TIM3', signal: 'CH1', af: 2 },
+            { peripheral: 'ADC1', signal: 'IN5', af: null },
+            { peripheral: 'DAC1', signal: 'OUT2', af: null },
+            { peripheral: 'LPTIM1', signal: 'OUT', af: 1 },
+          ],
+        },
+        { pos: '3', name: 'PA6', type: 'io', signals: [] },
+        { pos: '4', name: 'PA7', type: 'io', signals: [] },
+        { pos: '5', name: 'PB0', type: 'io', signals: [] },
+        {
+          // Right edge (opposite side): low scarcity, only supports SPI1_SCK
+          pos: '6',
+          name: 'PB3',
+          type: 'io',
+          signals: [{ peripheral: 'SPI1', signal: 'SCK', af: 5 }],
+        },
+        { pos: '7', name: 'PB4', type: 'io', signals: [] },
+        { pos: '8', name: 'PB5', type: 'io', signals: [] },
+      ],
+      peripherals: {
+        SPI1: { kind: 'spi', signals: ['SCK'] },
+        TIM2: { kind: 'tim', signals: ['CH1'] },
+        TIM3: { kind: 'tim', signals: ['CH1'] },
+        ADC1: { kind: 'adc', signals: ['IN5'] },
+        DAC1: { kind: 'dac', signals: ['OUT2'] },
+        LPTIM1: { kind: 'tim', signals: ['OUT'] },
+      },
+    });
+
+    const baseState = createEmptyWorkspace(denseChip.id);
+    // Disabled placement still prefers the low-scarcity pin (pos 6)
+    const disabled = togglePeripheralSignal(denseChip, baseState, 'SPI1', 'SCK');
+    expect(disabled.assignedPos).toBe('6');
+
+    // Enabled placement pointing at pos 2 (even on the low ring!) assigns pos 2
+    const geometry = buildPinGeometryMap(denseChip);
+    const nearAngle = geometry.byPos.get('2')!.angle;
+    const enabledState: WorkspaceState = {
+      ...disabled.state,
+      placement: { SPI1: { angle: nearAngle, ring: 'low', enabled: true } },
+    };
+    const reallocated = reallocatePeripheralPlacement(denseChip, enabledState, 'SPI1');
+    expect(reallocated.assignments['2']?.signal).toBe('SCK');
+    expect(reallocated.assignments['6']).toBeUndefined();
+  });
+
+  it('continues to protect debug, clock, and USB pins when a clean alternate exists', () => {
+    const protectedChip = fixtureChip({
+      id: 'PROTECTED8',
+      package: { name: 'LQFP8', kind: 'perimeter', pinCount: 8, sides: [2, 2, 2, 2] },
+      pins: [
+        { pos: '1', name: 'VDD', type: 'power', signals: [] },
+        {
+          pos: '2',
+          name: 'PA13',
+          type: 'io',
+          tags: ['debug-swd'],
+          signals: [
+            { peripheral: 'SYS', signal: 'SWDIO', af: 0 },
+            { peripheral: 'SPI1', signal: 'SCK', af: 5 },
+          ],
+        },
+        {
+          pos: '3',
+          name: 'PH0',
+          type: 'io',
+          signals: [
+            { peripheral: 'RCC', signal: 'OSC_IN', af: null },
+            { peripheral: 'SPI1', signal: 'MISO', af: 5 },
+          ],
+        },
+        {
+          pos: '4',
+          name: 'PA11',
+          type: 'io',
+          signals: [
+            { peripheral: 'USB', signal: 'DM', af: 10 },
+            { peripheral: 'SPI1', signal: 'MOSI', af: 5 },
+          ],
+        },
+        { pos: '5', name: 'PB3', type: 'io', signals: [{ peripheral: 'SPI1', signal: 'SCK', af: 5 }] },
+        { pos: '6', name: 'PB4', type: 'io', signals: [{ peripheral: 'SPI1', signal: 'MISO', af: 5 }] },
+        { pos: '7', name: 'PB5', type: 'io', signals: [{ peripheral: 'SPI1', signal: 'MOSI', af: 5 }] },
+        { pos: '8', name: 'PA0', type: 'io', signals: [] },
+      ],
+      peripherals: {
+        SPI1: { kind: 'spi', signals: ['SCK', 'MISO', 'MOSI'] },
+        USB: { kind: 'usb', signals: ['DM'] },
+        SYS: { kind: 'sys', signals: ['SWDIO'] },
+        RCC: { kind: 'sys', signals: ['OSC_IN'] },
+      },
+    });
+
+    const geometry = buildPinGeometryMap(protectedChip);
+    const state: WorkspaceState = {
+      ...createEmptyWorkspace(protectedChip.id),
+      assignments: {
+        '5': { peripheral: 'SPI1', signal: 'SCK', af: 5 },
+        '6': { peripheral: 'SPI1', signal: 'MISO', af: 5 },
+        '7': { peripheral: 'SPI1', signal: 'MOSI', af: 5 },
+      },
+      placement: {
+        SPI1: { angle: geometry.byPos.get('2')!.angle, ring: 'high', enabled: true },
+      },
+    };
+    const next = reallocatePeripheralPlacement(protectedChip, state, 'SPI1');
+    expect(next.assignments['5']?.signal).toBe('SCK');
+    expect(next.assignments['6']?.signal).toBe('MISO');
+    expect(next.assignments['7']?.signal).toBe('MOSI');
+    expect(next.assignments['2']).toBeUndefined();
+    expect(next.assignments['3']).toBeUndefined();
+    expect(next.assignments['4']).toBeUndefined();
+  });
+
+  it('sorts perimeter pins by physical position and maps alphanumeric BGA grids by row/col', () => {
+    const scrambled = fixtureChip({
+      pins: [...chip.pins].reverse(),
+    });
+    const sortedGeo = buildPinGeometryMap(chip);
+    const scrambledGeo = buildPinGeometryMap(scrambled);
+    for (const pin of chip.pins) {
+      expect(scrambledGeo.byPos.get(pin.pos)).toEqual(sortedGeo.byPos.get(pin.pos));
+    }
+
+    const sop4Sided = fixtureChip({
+      package: { name: 'SOP8', kind: 'perimeter', pinCount: 8, sides: [2, 2, 2, 2] },
+    });
+    const sopGeo = buildPinGeometryMap(sop4Sided);
+    // Pins 1-4 on left (-x), pins 5-8 on right (+x)
+    for (const pos of ['1', '2', '3', '4']) {
+      expect(sopGeo.byPos.get(pos)!.x).toBeLessThan(0);
+    }
+    for (const pos of ['5', '6', '7', '8']) {
+      expect(sopGeo.byPos.get(pos)!.x).toBeGreaterThan(0);
+    }
+
+    const depopulatedBga = fixtureChip({
+      package: {
+        name: 'TFBGA16',
+        kind: 'grid',
+        pinCount: 4,
+        rows: ['A', 'B', 'C', 'D'],
+        cols: [1, 2, 3, 4],
+      },
+      pins: [
+        { pos: 'D4', name: 'PB0', type: 'io', signals: [] },
+        { pos: 'A1', name: 'PA0', type: 'io', signals: [] },
+        { pos: 'D1', name: 'PC0', type: 'io', signals: [] },
+        { pos: 'A4', name: 'PD0', type: 'io', signals: [] },
+      ],
+    });
+    const bgaGeo = buildPinGeometryMap(depopulatedBga);
+    expect(bgaGeo.byPos.get('A1')!.x).toBeCloseTo(-1, 9);
+    expect(bgaGeo.byPos.get('A1')!.y).toBeCloseTo(1, 9);
+    expect(bgaGeo.byPos.get('A4')!.x).toBeCloseTo(1, 9);
+    expect(bgaGeo.byPos.get('A4')!.y).toBeCloseTo(1, 9);
+    expect(bgaGeo.byPos.get('D1')!.x).toBeCloseTo(-1, 9);
+    expect(bgaGeo.byPos.get('D1')!.y).toBeCloseTo(-1, 9);
+    expect(bgaGeo.byPos.get('D4')!.x).toBeCloseTo(1, 9);
+    expect(bgaGeo.byPos.get('D4')!.y).toBeCloseTo(-1, 9);
+  });
+
+  it('aligns placement display and pointer angles across all four clockwise package rotations', () => {
+    // A left-edge pin sits at 180 deg in canonical package coordinates.
+    // Rotating the package clockwise moves it: 0 -> 180 (left), 90 -> 90 (top),
+    // 180 -> 0 (right), 270 -> 270 (bottom).
+    const expectedScreen: Record<number, number> = {
+      0: 180,
+      90: 90,
+      180: 0,
+      270: 270,
+    };
+    for (const pkgRot of [0, 90, 180, 270] as const) {
+      expect(displayAngleForPlacement(180, pkgRot, 0)).toBe(expectedScreen[pkgRot]);
+      expect(storedAngleFromDisplay(expectedScreen[pkgRot], pkgRot, 0)).toBe(180);
+      // Round-trip holds for arbitrary angles combined with overlay rotation
+      for (const overlayRot of [0, 90, 180, 270]) {
+        const display = displayAngleForPlacement(37.5, pkgRot, overlayRot);
+        expect(storedAngleFromDisplay(display, pkgRot, overlayRot)).toBeCloseTo(37.5, 9);
+      }
+    }
+    const canvas = fs.readFileSync(
+      path.join(ROOT, 'src/components/workspace/PackageCanvas.svelte'),
+      'utf8',
+    );
+    expect(canvas).toContain('packageRotation={rotation}');
+    const overlay = fs.readFileSync(
+      path.join(ROOT, 'src/components/workspace/PlacementOverlay.svelte'),
+      'utf8',
+    );
+    expect(overlay).toContain('displayAngleForPlacement(');
+    expect(overlay).toContain('storedAngleFromDisplay(');
+  });
+
+  it('displaces lower-priority or unplaced unlocked peripherals while keeping locks, GPIO, unrelated pins, and labels intact', async () => {
+    const sharedChip = fixtureChip({
+      pins: chip.pins.map((pin) => {
+        if (pin.pos === '5') {
+          return {
+            ...pin,
+            signals: [...pin.signals, { peripheral: 'USART1', signal: 'TX', af: 7 }],
+          };
+        }
+        if (pin.pos === '7') {
+          return {
+            ...pin,
+            signals: [...pin.signals, { peripheral: 'I2C1', signal: 'SCL', af: 4 }],
+          };
+        }
+        if (pin.pos === '8') {
+          return {
+            ...pin,
+            signals: [...pin.signals, { peripheral: 'I2C1', signal: 'SCL', af: 4 }],
+          };
+        }
+        return pin;
+      }),
+      peripherals: {
+        ...chip.peripherals,
+        I2C1: { kind: 'i2c', signals: ['SCL'] },
+      },
+    });
+    const geometry = buildPinGeometryMap(sharedChip);
+
+    vi.resetModules();
+    const { workspaceStore } = await import('../src/state/workspace.svelte.ts');
+    const { catalogStore } = await import('../src/state/catalog.svelte.ts');
+    stubCatalogChips(catalogStore, sharedChip);
+    await workspaceStore.openMcu(sharedChip.id);
+
+    // SPI1 on pos 2, unplaced USART1 on pos 5 (with label), unrelated unplaced I2C1 on pos 7 (with label),
+    // and manual GPIO on pos 3.
+    workspaceStore.assignPin('2', { peripheral: 'SPI1', signal: 'SCK', af: 5 });
+    workspaceStore.setLabel('2', 'SPI_CLK');
+    workspaceStore.assignPin('5', { peripheral: 'USART1', signal: 'TX', af: 7 });
+    workspaceStore.setLabel('5', 'UART_TX');
+    workspaceStore.assignPin('7', { peripheral: 'I2C1', signal: 'SCL', af: 4 });
+    workspaceStore.setLabel('7', 'I2C_SCL');
+    workspaceStore.assignPin('3', { peripheral: 'GPIO', signal: 'Output', af: null });
+    workspaceStore.setLabel('3', 'LED');
+
+    // Drag SPI1 bubble to pos 5: SPI1 claims pos 5, displacing USART1 to another pin
+    // while moving both custom labels and leaving unrelated I2C1 (pos 7) and GPIO (pos 3) undisturbed.
+    workspaceStore.commitPlacement('SPI1', {
+      angle: geometry.byPos.get('5')!.angle,
+      ring: 'high',
+      enabled: true,
+    });
+    expect(workspaceStore.state.assignments['5']?.peripheral).toBe('SPI1');
+    expect(workspaceStore.state.labels['5']).toBe('SPI_CLK');
+    const uartEntry = Object.entries(workspaceStore.state.assignments).find(
+      ([, asgn]) => asgn.peripheral === 'USART1' && asgn.signal === 'TX',
+    );
+    expect(uartEntry).toBeDefined();
+    expect(uartEntry![0]).not.toBe('5');
+    expect(workspaceStore.state.labels[uartEntry![0]]).toBe('UART_TX');
+    expect(workspaceStore.state.assignments['7']?.peripheral).toBe('I2C1');
+    expect(workspaceStore.state.labels['7']).toBe('I2C_SCL');
+    expect(workspaceStore.state.assignments['3']?.peripheral).toBe('GPIO');
+    expect(workspaceStore.state.labels['3']).toBe('LED');
+  });
+
+  it('supports flexible-mux Nordic PSEL chips and preserves custom labels during matrix placement', () => {
+    const nordicChip: ChipData = {
+      ...matrixChip(false),
+      id: 'NRF52840TEST',
+      vendor: 'nordic',
+      muxModel: 'psel',
+    };
+    const geometry = buildPinGeometryMap(nordicChip);
+    const state = createEmptyWorkspace(nordicChip.id);
+    state.assignments = {
+      '1': { peripheral: 'SPI2', signal: 'SCK', af: null },
+    };
+    state.labels = { '1': 'NRF_SCK' };
+    state.placement = {
+      SPI2: { angle: geometry.byPos.get('16')!.angle, ring: 'high', enabled: true },
+    };
+    const next = reallocatePlacementOrdered(nordicChip, state, undefined, 'SPI2');
+    const moved = Object.entries(next.assignments).find(
+      ([, asgn]) => asgn.peripheral === 'SPI2' && asgn.signal === 'SCK',
+    );
+    expect(moved).toBeDefined();
+    expect(moved![0]).not.toBe('1');
+    expect(next.labels[moved![0]]).toBe('NRF_SCK');
+    expect(next.labels['1']).toBeUndefined();
   });
 });

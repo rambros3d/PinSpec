@@ -198,7 +198,7 @@ export function computePinScarcityScore(
   state: WorkspaceState,
   signalPinCounts: Map<string, number>,
   targetPeripheral: string,
-  affinity?: PlacementAffinityContext | null,
+  affinity?: (PlacementAffinityContext & { skipMatrixOverlapTags?: boolean }) | null,
 ): number {
   let score = 0;
 
@@ -223,6 +223,7 @@ export function computePinScarcityScore(
     }
   }
 
+  let ordinaryScarcity = 0;
   for (const sig of pin.signals) {
     if (sig.peripheral === targetPeripheral) continue;
     const key = `${sig.peripheral}:${sig.signal}`;
@@ -231,23 +232,28 @@ export function computePinScarcityScore(
     const pInfo = chip.peripherals[sig.peripheral];
     const alternatives = signalPinCounts.get(key) ?? 1;
 
-    // Preserve scarce USB DM/DP pins
+    // Preserve scarce USB DM/DP pins even when placement affinity is active
     if (pInfo?.kind === 'usb' && (sig.signal.includes('DM') || sig.signal.includes('DP'))) {
       score += 65;
     } else if (alternatives === 1) {
       // Unique pin for an unallocated peripheral signal
-      score += 18;
+      ordinaryScarcity += 18;
     } else if (alternatives === 2) {
-      score += 8;
+      ordinaryScarcity += 8;
     } else {
-      score += 2;
+      ordinaryScarcity += 2;
     }
   }
 
   // Minor tie-breaker favoring fewer total alternate functions
-  score += pin.signals.length * 0.5;
+  ordinaryScarcity += pin.signals.length * 0.5;
 
   const preference = affinity ? affinity.preference : state.placement?.[targetPeripheral];
+  const placementEnabled = Boolean(preference?.enabled);
+  // When a placement bubble is active, distance leads and ordinary alternate-function
+  // scarcity acts only as a tie-breaker so nearby pins are not overridden by unrelated
+  // alternate functions. Disabled placement keeps full scarcity weight (byte-identical).
+  score += placementEnabled ? ordinaryScarcity * 0.001 : ordinaryScarcity;
   score += placementAffinityForPin(pin, chip, preference, affinity ?? {});
 
   const muxModel = getChipMuxModel(chip);
@@ -259,11 +265,12 @@ export function computePinScarcityScore(
     score += direct ? -12 : 6;
   }
   if (isFlexibleRoutingMux(muxModel)) {
+    const skipOverlap = Boolean(affinity?.skipMatrixOverlapTags);
     // Penalties fire only for tags declared by the acquired source data.
-    if (pinHasTag(pin, 'strapping')) score += 18;
+    if (!skipOverlap && pinHasTag(pin, 'strapping')) score += 18;
     if (pinHasTag(pin, 'input-only')) score += 30;
     if (pinHasTag(pin, 'cap-restricted')) score += 12;
-    if (pinHasTag(pin, 'flash') || pinHasTag(pin, 'psram')) score += 22;
+    if (!skipOverlap && (pinHasTag(pin, 'flash') || pinHasTag(pin, 'psram'))) score += 22;
   }
   return score;
 }

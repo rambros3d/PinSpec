@@ -7,10 +7,15 @@
   import {
     PLACEMENT_RINGS,
     PLACEMENT_RING_LABELS,
+    type PackageRotation,
     type PinPlacementPreference,
     type PlacementRing,
   } from '../../core/types';
-  import { normalizeAngle, type PlacementIndicator } from '../../core/placement';
+  import {
+    displayAngleForPlacement,
+    storedAngleFromDisplay,
+    type PlacementIndicator,
+  } from '../../core/placement';
   import type { PlacementRingRadii } from '../../core/placement-rings';
 
   interface Props {
@@ -21,6 +26,7 @@
     radii: PlacementRingRadii;
     indicators: PlacementIndicator[];
     selected: string | null;
+    packageRotation?: PackageRotation;
     overlayRotation: number;
     onSelect: (name: string) => void;
     onAngle: (name: string, angle: number, ring: PlacementRing, commit: boolean) => void;
@@ -33,6 +39,7 @@
     radii,
     indicators,
     selected,
+    packageRotation = 0,
     overlayRotation,
     onSelect,
     onAngle,
@@ -42,9 +49,14 @@
   let dragPointerId = 0;
   let draggingName = $state<string | null>(null);
 
-  /** Draw at the stored angle plus the display-only rotation offset. */
+  /** Draw at the canonical package angle aligned with displayed package and overlay rotations. */
   function pointFor(preference: PinPlacementPreference): { x: number; y: number } {
-    const radians = ((preference.angle + overlayRotation) * Math.PI) / 180;
+    const displayAngle = displayAngleForPlacement(
+      preference.angle,
+      packageRotation,
+      overlayRotation,
+    );
+    const radians = (displayAngle * Math.PI) / 180;
     const ringRadius = radii[preference.ring];
     return {
       x: centerX + Math.cos(radians) * ringRadius,
@@ -52,13 +64,13 @@
     };
   }
 
-  /** Convert a pointer position back to a stored package-coordinate angle. */
+  /** Convert a pointer position back to a canonical package-coordinate angle. */
   function angleFromEvent(event: PointerEvent): number {
     const rect = stageEl?.getBoundingClientRect();
     const x = event.clientX - (rect?.left ?? 0) - centerX;
     const y = centerY - (event.clientY - (rect?.top ?? 0));
     const degrees = (Math.atan2(y, x) * 180) / Math.PI;
-    return normalizeAngle(degrees - overlayRotation);
+    return storedAngleFromDisplay(degrees, packageRotation, overlayRotation);
   }
 
   /** Nearest ring to the pointer radius; rotation does not affect this choice. */

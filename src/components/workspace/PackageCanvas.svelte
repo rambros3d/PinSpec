@@ -663,6 +663,7 @@
       radii={ringRadii}
       indicators={placementIndicators}
       selected={placementSelection.selected}
+      packageRotation={rotation}
       {overlayRotation}
       onSelect={(name) => placementSelection.select(name)}
       onAngle={handlePlacementAngle}

@@ -2,16 +2,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  extractEasyEdaThumbUrl,
+  buildLcscPhotoUrl,
+  extractLcscPhotoFilename,
+  extractLcscProductPhotoUrl,
   formatLcscCode,
-  normalizeEasyEdaThumbUrl,
+  normalizeLcscProductPhotoUrl,
   pickMatchingJlcComponent,
 } from '../src/core/jlc-thumbnail';
 
 const ROOT = process.cwd();
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-describe('jlcsearch thumbnail matching and URL validation', () => {
+describe('LCSC physical IC photo matching and URL validation', () => {
   it('formats numeric and C-prefixed LCSC codes and rejects invalid inputs', () => {
     expect(formatLcscCode(529356)).toBe('C529356');
     expect(formatLcscCode('c8734')).toBe('C8734');
@@ -50,31 +52,55 @@ describe('jlcsearch thumbnail matching and URL validation', () => {
     ).toBe('C2002');
   });
 
-  it('normalizes allowed HTTPS EasyEDA/LCSC thumbnail URLs and rejects unsafe URLs', () => {
+  it('normalizes real LCSC product photo URLs to 96x96 and rejects EasyEDA symbol hosts', () => {
     expect(
-      normalizeEasyEdaThumbUrl('//image.lceda.cn/components/bd53d9225fb74888be3f29ea0cacb799.png'),
-    ).toBe('https://image.lceda.cn/components/bd53d9225fb74888be3f29ea0cacb799.png');
+      normalizeLcscProductPhotoUrl(
+        'https://assets.lcsc.com/images/lcsc/900x900/20230217_STMicroelectronics-STM32G431CBU6_C529356_front.jpg',
+      ),
+    ).toBe(
+      'https://assets.lcsc.com/images/lcsc/96x96/20230217_STMicroelectronics-STM32G431CBU6_C529356_front.jpg',
+    );
     expect(
-      normalizeEasyEdaThumbUrl('//image.easyeda.com/components/7347be22b5856eba3ffccb74c7404572.png'),
-    ).toBe('https://image.easyeda.com/components/7347be22b5856eba3ffccb74c7404572.png');
+      buildLcscPhotoUrl('20230217_Raspberry-Pi-RP2040_C2040_front.jpg'),
+    ).toBe(
+      'https://assets.lcsc.com/images/lcsc/96x96/20230217_Raspberry-Pi-RP2040_C2040_front.jpg',
+    );
+    expect(
+      extractLcscPhotoFilename(
+        'https://assets.lcsc.com/images/lcsc/900x900/20230217_Raspberry-Pi-RP2040_C2040_front.jpg',
+      ),
+    ).toBe('20230217_Raspberry-Pi-RP2040_C2040_front.jpg');
 
-    expect(normalizeEasyEdaThumbUrl('http://image.lceda.cn/components/a.png')).toBeNull();
-    expect(normalizeEasyEdaThumbUrl('https://example.com/evil.png')).toBeNull();
-    expect(normalizeEasyEdaThumbUrl('https://image.lceda.cn/components/file.svg')).toBeNull();
-    expect(normalizeEasyEdaThumbUrl('javascript:alert(1)')).toBeNull();
-
+    // EasyEDA schematic symbol preview hosts must always be rejected.
     expect(
-      extractEasyEdaThumbUrl({
-        easyeda_component_details: {
-          easyeda_json: {
-            thumb: '//image.lceda.cn/components/bd53d9225fb74888be3f29ea0cacb799.png',
-          },
-        },
-      }),
-    ).toBe('https://image.lceda.cn/components/bd53d9225fb74888be3f29ea0cacb799.png');
+      normalizeLcscProductPhotoUrl('//image.lceda.cn/components/bd53d9225fb74888be3f29ea0cacb799.png'),
+    ).toBeNull();
+    expect(
+      normalizeLcscProductPhotoUrl('//image.easyeda.com/components/7347be22b5856eba3ffccb74c7404572.png'),
+    ).toBeNull();
+    expect(normalizeLcscProductPhotoUrl('http://assets.lcsc.com/images/lcsc/96x96/a.jpg')).toBeNull();
+    expect(normalizeLcscProductPhotoUrl('https://example.com/evil.jpg')).toBeNull();
+    expect(buildLcscPhotoUrl('../secret.jpg')).toBeNull();
   });
 
-  it('keeps the core module pure and the thumbnail wrapper backed by SVG fallback', () => {
+  it('extracts front-view physical photos from LCSC product detail payloads', () => {
+    expect(
+      extractLcscProductPhotoUrl({
+        code: 200,
+        result: {
+          productImages: [
+            'https://assets.lcsc.com/images/lcsc/900x900/20230217_STMicroelectronics-STM32G431CBU6_C529356_back.jpg',
+            'https://assets.lcsc.com/images/lcsc/900x900/20230217_STMicroelectronics-STM32G431CBU6_C529356_front.jpg',
+            'https://assets.lcsc.com/images/lcsc/900x900/20230217_STMicroelectronics-STM32G431CBU6_C529356_blank.jpg',
+          ],
+        },
+      }),
+    ).toBe(
+      'https://assets.lcsc.com/images/lcsc/96x96/20230217_STMicroelectronics-STM32G431CBU6_C529356_front.jpg',
+    );
+  });
+
+  it('keeps the core module pure, avoids EasyEDA symbols, and preserves SVG fallback', () => {
     const core = read('src/core/jlc-thumbnail.ts');
     expect(core).not.toMatch(/from ['"]svelte|window\.|document\.|fetch\(/);
 
@@ -87,6 +113,8 @@ describe('jlcsearch thumbnail matching and URL validation', () => {
     expect(wrapper).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(/);
 
     const state = read('src/state/jlc-thumbnails.ts');
+    expect(state).not.toContain('easyeda_components');
+    expect(state).toContain("dataUrl(import.meta.env.BASE_URL || '/', 'ic-photos.json')");
     expect(state).not.toMatch(/\blocalStorage\s*\./);
     expect(read('src/core/url-state.ts')).not.toContain('jlc');
     expect(read('src/core/exporters/json.ts')).not.toContain('jlc');

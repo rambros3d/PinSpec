@@ -27,6 +27,13 @@ export default defineConfig(() => {
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      proxy: {
+        '/__lcsc_product': {
+          target: 'https://wmsc.lcsc.com',
+          changeOrigin: true,
+          rewrite: (reqPath) => reqPath.replace(/^\/__lcsc_product/, ''),
+        },
+      },
     },
   };
 });

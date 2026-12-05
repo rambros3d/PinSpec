@@ -1,19 +1,28 @@
 /**
- * Session-only lazy IC thumbnail resolver backed by jlcsearch.tscircuit.com.
+ * Session-only lazy IC product photo resolver.
  *
- * All results live strictly in memory for the current browser session: they are
- * never written to localStorage, share URLs, or exported project JSON. Any
- * network failure, timeout, or unmatched part resolves to null so the caller
- * keeps the exact-geometry SVG package outline visible.
+ * Resolves real physical component photographs hosted on `assets.lcsc.com`
+ * (never EasyEDA schematic symbols):
+ * 1. Checks an optional build-time `data/ic-photos.json` manifest (works in
+ *    static GitHub Pages deployments with zero runtime CORS calls).
+ * 2. In Vite dev mode, falls back to resolving the LCSC part code through
+ *    `jlcsearch.tscircuit.com` and querying LCSC product images via Vite's
+ *    dev proxy (`/__lcsc_product`).
+ *
+ * All results live strictly in memory for the current browser session and are
+ * never written to localStorage, share URLs, or project files.
  */
 
+import { dataUrl } from '../core/data-url';
 import {
-  extractEasyEdaThumbUrl,
+  buildLcscPhotoUrl,
+  extractLcscProductPhotoUrl,
   pickMatchingJlcComponent,
   type JlcSearchCandidate,
 } from '../core/jlc-thumbnail';
 
 const JLCSEARCH_BASE = 'https://jlcsearch.tscircuit.com';
+const DEV_LCSC_PROXY_BASE = '/__lcsc_product';
 const MAX_CONCURRENT = 3;
 const REQUEST_TIMEOUT_MS = 6000;
 
@@ -29,15 +38,52 @@ const inFlight = new Map<string, Promise<string | null>>();
 const pendingQueue: QueueTask[] = [];
 let activeCount = 0;
 
+let staticManifestPromise: Promise<Record<string, string> | null> | null = null;
+let staticManifestLoaded = false;
+let staticManifest: Record<string, string> | null = null;
+
 function cacheKey(partId: string): string {
   return partId.trim().toUpperCase();
+}
+
+function loadStaticManifest(): Promise<Record<string, string> | null> {
+  if (staticManifestLoaded) return Promise.resolve(staticManifest);
+  if (staticManifestPromise) return staticManifestPromise;
+
+  const url = dataUrl(import.meta.env.BASE_URL || '/', 'ic-photos.json');
+  staticManifestPromise = fetch(url, { headers: { Accept: 'application/json' } })
+    .then(async (response) => {
+      if (!response.ok) return null;
+      const parsed: unknown = await response.json();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      const normalized: Record<string, string> = {};
+      for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+        if (typeof value === 'string') {
+          normalized[key.trim().toUpperCase()] = value;
+        }
+      }
+      return normalized;
+    })
+    .catch(() => null)
+    .then((result) => {
+      staticManifest = result;
+      staticManifestLoaded = true;
+      return result;
+    });
+
+  return staticManifestPromise;
 }
 
 /** Return the cached URL, null if confirmed unavailable, or undefined if not fetched yet. */
 export function getCachedJlcThumbnailUrl(partId: string): string | null | undefined {
   const key = cacheKey(partId);
-  if (!sessionCache.has(key)) return undefined;
-  return sessionCache.get(key) ?? null;
+  if (sessionCache.has(key)) return sessionCache.get(key) ?? null;
+  if (staticManifestLoaded && staticManifest && key in staticManifest) {
+    const url = buildLcscPhotoUrl(staticManifest[key], '96x96');
+    sessionCache.set(key, url);
+    return url;
+  }
+  return undefined;
 }
 
 /** Record an image load failure so the row immediately keeps its SVG fallback. */
@@ -72,7 +118,9 @@ async function fetchJsonWithTimeout(url: string, outerSignal?: AbortSignal): Pro
   }
 }
 
-async function lookupJlcThumbnail(partId: string, signal?: AbortSignal): Promise<string | null> {
+async function lookupLiveLcscPhoto(partId: string, signal?: AbortSignal): Promise<string | null> {
+  if (!import.meta.env.DEV) return null;
+
   const searchUrl = `${JLCSEARCH_BASE}/api/search?q=${encodeURIComponent(partId)}&limit=5`;
   const searchPayload = await fetchJsonWithTimeout(searchUrl, signal);
   if (!searchPayload || typeof searchPayload !== 'object') return null;
@@ -83,9 +131,9 @@ async function lookupJlcThumbnail(partId: string, signal?: AbortSignal): Promise
   const lcscCode = pickMatchingJlcComponent(partId, components as JlcSearchCandidate[]);
   if (!lcscCode) return null;
 
-  const detailUrl = `${JLCSEARCH_BASE}/api/easyeda_components/${encodeURIComponent(lcscCode)}`;
+  const detailUrl = `${DEV_LCSC_PROXY_BASE}/ftps/wm/product/detail?productCode=${encodeURIComponent(lcscCode)}`;
   const detailPayload = await fetchJsonWithTimeout(detailUrl, signal);
-  return extractEasyEdaThumbUrl(detailPayload);
+  return extractLcscProductPhotoUrl(detailPayload, '96x96');
 }
 
 function drainQueue(): void {
@@ -108,11 +156,18 @@ function drainQueue(): void {
     activeCount += 1;
     const promise = (async () => {
       try {
-        const url = await lookupJlcThumbnail(task.partId, task.signal);
-        if (!task.signal?.aborted) {
-          sessionCache.set(task.key, url);
+        const manifest = await loadStaticManifest();
+        if (task.signal?.aborted) return null;
+        if (manifest && task.key in manifest) {
+          const manifestUrl = buildLcscPhotoUrl(manifest[task.key], '96x96');
+          sessionCache.set(task.key, manifestUrl);
+          return manifestUrl;
         }
-        return url;
+        const liveUrl = await lookupLiveLcscPhoto(task.partId, task.signal);
+        if (!task.signal?.aborted) {
+          sessionCache.set(task.key, liveUrl);
+        }
+        return liveUrl;
       } catch {
         if (!task.signal?.aborted) {
           sessionCache.set(task.key, null);
@@ -131,7 +186,7 @@ function drainQueue(): void {
 }
 
 /**
- * Lazily resolve a thumbnail URL for a part ID through the bounded session queue.
+ * Lazily resolve a physical LCSC IC photo URL for a part ID through the session queue.
  * Never throws; returns null on miss, abort, or network error.
  */
 export function resolveJlcThumbnailUrl(
@@ -140,7 +195,8 @@ export function resolveJlcThumbnailUrl(
 ): Promise<string | null> {
   const key = cacheKey(partId);
   if (!key || signal?.aborted) return Promise.resolve(null);
-  if (sessionCache.has(key)) return Promise.resolve(sessionCache.get(key) ?? null);
+  const cached = getCachedJlcThumbnailUrl(partId);
+  if (cached !== undefined) return Promise.resolve(cached);
 
   const existing = inFlight.get(key);
   if (existing) return existing;

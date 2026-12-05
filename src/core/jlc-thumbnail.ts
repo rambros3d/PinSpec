@@ -1,6 +1,10 @@
 /**
- * Pure matching and URL validation helpers for lazy jlcsearch IC thumbnails.
- * Kept strictly DOM- and Svelte-free so matching logic is unit-testable.
+ * Pure matching and URL validation helpers for real LCSC IC product photographs.
+ *
+ * Explicitly rejects EasyEDA schematic/footprint preview hosts (`image.lceda.cn`,
+ * `image.easyeda.com`) so the catalog Outline column only overlays real physical
+ * component photos from `assets.lcsc.com` and keeps the exact SVG package outline
+ * otherwise. Kept 100% DOM- and Svelte-free for deterministic unit testing.
  */
 
 export interface JlcSearchCandidate {
@@ -13,19 +17,19 @@ export interface JlcSearchCandidate {
   stock?: number | null;
 }
 
-const ALLOWED_THUMB_HOSTS = new Set([
-  'image.lceda.cn',
-  'image.easyeda.com',
-  'wmsc.lcsc.com',
-  'assets.lcsc.com',
-]);
+export type LcscPhotoSize = '96x96' | '224x224' | '900x900';
+
+const LCSC_PHOTO_HOST = 'assets.lcsc.com';
+const LCSC_PHOTO_PATH_PATTERN = /^\/images\/lcsc\/(?:96x96|224x224|900x900)\/([A-Za-z0-9._-]+\.(?:jpe?g|png|webp))$/i;
+const LCSC_FILENAME_PATTERN = /^[A-Za-z0-9._-]+\.(?:jpe?g|png|webp)$/i;
 
 const BOARD_OR_KIT_PATTERN =
   /\b(development\s+boards?|dev\s+board|eval(?:uation)?\s+board|kits?|breakout|shield|adapter\s+board|programmer|debugger)\b/i;
 
 const REEL_SUFFIX_PATTERN = /^(?:-?(?:TR|T&R|REEL|TAPE)|T)$/;
 
-const IMAGE_EXT_PATTERN = /\.(?:png|jpe?g|webp)$/i;
+const FRONT_VIEW_PATTERN = /_front\.(?:jpe?g|png|webp)$/i;
+const SECONDARY_VIEW_PATTERN = /_(?:blank|package|reel|tape|tray|tube|dimension)\.(?:jpe?g|png|webp)$/i;
 
 /** Strip punctuation and normalize case for fuzzy MPN comparison. */
 export function normalizeMpnToken(value: string): string {
@@ -104,10 +108,16 @@ export function pickMatchingJlcComponent(
   return bestCode;
 }
 
-/** Normalize and validate an EasyEDA/LCSC thumbnail URL against allowed HTTPS image hosts. */
-export function normalizeEasyEdaThumbUrl(rawThumb: unknown): string | null {
-  if (typeof rawThumb !== 'string') return null;
-  const trimmed = rawThumb.trim();
+/**
+ * Validate and normalize an LCSC physical product photo URL (`assets.lcsc.com/images/lcsc/...`).
+ * Rejects EasyEDA schematic/footprint preview hosts and resizes to the requested thumbnail size.
+ */
+export function normalizeLcscProductPhotoUrl(
+  rawUrl: unknown,
+  targetSize: LcscPhotoSize = '96x96',
+): string | null {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
   if (!trimmed) return null;
 
   const withProtocol = trimmed.startsWith('//') ? `https:${trimmed}` : trimmed;
@@ -119,23 +129,82 @@ export function normalizeEasyEdaThumbUrl(rawThumb: unknown): string | null {
   }
 
   if (parsed.protocol !== 'https:') return null;
-  if (!ALLOWED_THUMB_HOSTS.has(parsed.hostname.toLowerCase())) return null;
-  if (!IMAGE_EXT_PATTERN.test(parsed.pathname)) return null;
+  if (parsed.hostname.toLowerCase() !== LCSC_PHOTO_HOST) return null;
 
-  return parsed.toString();
+  const match = LCSC_PHOTO_PATH_PATTERN.exec(parsed.pathname);
+  if (!match) return null;
+  const filename = match[1];
+  if (filename.includes('..')) return null;
+
+  return `https://${LCSC_PHOTO_HOST}/images/lcsc/${targetSize}/${filename}`;
 }
 
-/** Extract a validated thumbnail URL from a jlcsearch EasyEDA component response payload. */
-export function extractEasyEdaThumbUrl(payload: unknown): string | null {
+/** Build a validated LCSC photo URL from either a bare filename or a full `assets.lcsc.com` URL. */
+export function buildLcscPhotoUrl(
+  filenameOrUrl: unknown,
+  targetSize: LcscPhotoSize = '96x96',
+): string | null {
+  if (typeof filenameOrUrl !== 'string') return null;
+  const trimmed = filenameOrUrl.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith('https://') || trimmed.startsWith('//')) {
+    return normalizeLcscProductPhotoUrl(trimmed, targetSize);
+  }
+
+  const clean = trimmed.replace(/^\/+/, '');
+  if (!LCSC_FILENAME_PATTERN.test(clean) || clean.includes('..')) return null;
+  return `https://${LCSC_PHOTO_HOST}/images/lcsc/${targetSize}/${clean}`;
+}
+
+/** Extract the bare filename from a validated LCSC product photo URL for compact manifests. */
+export function extractLcscPhotoFilename(rawUrl: unknown): string | null {
+  const normalized = normalizeLcscProductPhotoUrl(rawUrl, '96x96');
+  if (!normalized) return null;
+  const parsed = new URL(normalized);
+  const match = LCSC_PHOTO_PATH_PATTERN.exec(parsed.pathname);
+  return match ? match[1] : null;
+}
+
+/**
+ * Extract the best physical IC photo URL from an LCSC product detail payload
+ * (`wmsc.lcsc.com/ftps/wm/product/detail`), preferring `_front` top-view photos.
+ */
+export function extractLcscProductPhotoUrl(
+  payload: unknown,
+  targetSize: LcscPhotoSize = '96x96',
+): string | null {
   if (!payload || typeof payload !== 'object') return null;
   const record = payload as Record<string, unknown>;
-  const details =
-    record.easyeda_component_details && typeof record.easyeda_component_details === 'object'
-      ? (record.easyeda_component_details as Record<string, unknown>)
+  const result =
+    record.result && typeof record.result === 'object'
+      ? (record.result as Record<string, unknown>)
       : record;
-  const easyedaJson =
-    details.easyeda_json && typeof details.easyeda_json === 'object'
-      ? (details.easyeda_json as Record<string, unknown>)
-      : null;
-  return normalizeEasyEdaThumbUrl(easyedaJson?.thumb);
+
+  const rawCandidates: unknown[] = [];
+  if (Array.isArray(result.productImages)) {
+    rawCandidates.push(...result.productImages);
+  }
+  if (typeof result.productImageUrl === 'string') {
+    rawCandidates.push(result.productImageUrl);
+  }
+  if (typeof result.productImageUrlBig === 'string') {
+    rawCandidates.push(result.productImageUrlBig);
+  }
+
+  const validUrls: string[] = [];
+  for (const candidate of rawCandidates) {
+    const normalized = buildLcscPhotoUrl(candidate, targetSize);
+    if (normalized && !validUrls.includes(normalized)) {
+      validUrls.push(normalized);
+    }
+  }
+
+  if (validUrls.length === 0) return null;
+
+  const front = validUrls.find((url) => FRONT_VIEW_PATTERN.test(url));
+  if (front) return front;
+
+  const primary = validUrls.find((url) => !SECONDARY_VIEW_PATTERN.test(url));
+  return primary ?? validUrls[0];
 }

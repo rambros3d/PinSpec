@@ -610,8 +610,8 @@
         </g>
       {/if}
 
-      <!-- External Signal + User Label Tag (suppressed at minimum zoom to avoid overlap) -->
-      {#if tag && zoom >= 0.6}
+      <!-- External Signal + User Label Tag (always visible at all zoom levels) -->
+      {#if tag}
         {@const tagW = Math.min(compact ? 108 : 152, Math.max(46, tag.length * 6.3 + 12))}
         {@const tagH = Math.min(18, layout.padThick)}
         {@const displayTag = tag.length > (compact ? 16 : 22) ? `${tag.slice(0, compact ? 15 : 21)}...` : tag}

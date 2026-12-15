@@ -76,7 +76,8 @@ describe('rotated vendor rendering contracts', () => {
     expect(perimeter).toContain('chip.package.hasExposedPad');
     expect(perimeter).toContain('bondedNames');
     expect(perimeter).toContain('stroke-dasharray={isBonded');
-    expect(perimeter).toContain('tag && zoom >= 0.6');
+    expect(perimeter).toContain('{#if tag}');
+    expect(perimeter).not.toContain('tag && zoom >= 0.6');
     expect(perimeter).toContain('localLabelAngle(item.side, rotation)');
     expect(perimeter).not.toContain('-90 + counterRotation');
     expect(perimeter).not.toContain('rotate(${-90 + counterRotation} ${cx} ${cy})');
@@ -91,8 +92,9 @@ describe('multi-vendor package rendering', () => {
     expect(source).toContain('chip.package.hasExposedPad');
     expect(source).toContain('bondedNames');
     expect(source).toContain('stroke-dasharray={isBonded');
-    // Dense labels are suppressed at minimum zoom and restored when zoomed in.
-    expect(source).toContain('tag && zoom >= 0.6');
+    // External pin signal/label flags remain visible at every zoom level.
+    expect(source).toContain('{#if tag}');
+    expect(source).not.toContain('tag && zoom >= 0.6');
 
     const sop8 = readChip('CH32V003J4M6');
     expect(sop8.package.name).toBe('SOP8');

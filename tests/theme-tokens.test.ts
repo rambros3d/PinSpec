@@ -371,4 +371,23 @@ describe('daisyUI token integration', () => {
       }
     }
   });
+
+  it('locks the MCU drafting surface to light mode while keeping canvas HUD overlays theme-adaptive', () => {
+    const css = fs.readFileSync(path.join(ROOT, 'src', 'app.css'), 'utf8');
+    expect(css).toMatch(/:root,\s*\[data-theme\]\s*\{[\s\S]*--dot-grid:/);
+    expect(css).toContain('.canvas-light-surface');
+
+    const canvas = fs.readFileSync(
+      path.join(ROOT, 'src', 'components', 'workspace', 'PackageCanvas.svelte'),
+      'utf8',
+    );
+    expect(canvas).toContain('data-theme="fantasy"');
+    expect(canvas).toContain('canvas-light-surface');
+    const stageIdx = canvas.indexOf('class={`canvas-stage');
+    const lightIdx = canvas.indexOf('canvas-light-surface');
+    const hudIdx = canvas.indexOf('<!-- Top-Right Canvas HUD Controls -->');
+    expect(stageIdx).toBeGreaterThan(-1);
+    expect(lightIdx).toBeGreaterThan(stageIdx);
+    expect(hudIdx).toBeGreaterThan(lightIdx);
+  });
 });

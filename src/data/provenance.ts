@@ -22,7 +22,7 @@ export interface ShortcutReference {
   action: string;
 }
 
-/** Thirteen canonical upstream sources credited in About. */
+/** Twelve canonical upstream sources credited in About. */
 export const PROVENANCE_SOURCES: readonly ProvenanceSource[] = [
   {
     id: 'st-open-pin-data',
@@ -96,12 +96,6 @@ export const PROVENANCE_SOURCES: readonly ProvenanceSource[] = [
     url: 'https://github.com/Microchip-MPLAB-Harmony/dev_packs',
     license: 'Apache-2.0',
   },
-  {
-    id: 'nrf-pacs',
-    label: 'nrf-rs/nrf-pacs',
-    url: 'https://github.com/nrf-rs/nrf-pacs',
-    license: '0BSD',
-  },
 ];
 
 /** Vendors with a live per-vendor summary in `meta.json.sources`. */
@@ -111,7 +105,6 @@ export const PROVENANCE_VENDORS: readonly ProvenanceVendor[] = [
   { id: 'rp', label: 'RP' },
   { id: 'esp32', label: 'ESP32' },
   { id: 'microchip', label: 'SAM' },
-  { id: 'nordic', label: 'Nordic' },
 ];
 
 /** Text-only keyboard reference, shared by the start screen and About. */

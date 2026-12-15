@@ -47,13 +47,6 @@ const TOUCHED_FILES = [
   'tools/data-gen/adapters/esp32/join.ts',
   'tools/data-gen/adapters/esp32/modules.ts',
   'tools/data-gen/adapters/esp32/types.ts',
-  'tools/data-gen/adapters/nordic/index.ts',
-  'tools/data-gen/adapters/nordic/svd.ts',
-  'tools/data-gen/adapters/nordic/zephyr.ts',
-  'tools/data-gen/adapters/nordic/pinctrl.ts',
-  'tools/data-gen/adapters/nordic/kicad.ts',
-  'tools/data-gen/adapters/nordic/parts.ts',
-  'tools/data-gen/adapters/nordic/gates.ts',
   'tools/data-gen/adapters/sam/index.ts',
   'tools/data-gen/adapters/sam/atdf.ts',
   'tools/data-gen/adapters/sam/gates.ts',
@@ -62,7 +55,6 @@ const TOUCHED_FILES = [
   'tools/data-gen/sources.ts',
   'tests/data-gen-esp32.test.ts',
   'tests/data-gen-sam.test.ts',
-  'tests/data-gen-nordic.test.ts',
   'tests/gates-contracts.test.ts',
   'tests/package-thumbnails.test.ts',
   'tests/subpath-contracts.test.ts',
@@ -98,7 +90,6 @@ const SOURCE_TOKENS = [
   'espressif/kicad-libraries',
   'espressif/esp-idf',
   'Microchip-MPLAB-Harmony/dev_packs',
-  'nrf-rs/nrf-pacs',
 ];
 
 describe('multi-vendor documentation and attribution', () => {
@@ -186,13 +177,13 @@ describe('multi-vendor documentation and attribution', () => {
     expect(agents).toContain('`Plan a pinout` headline');
   });
 
-  it('renders all thirteen sources, licenses, and live metadata in About', () => {
+  it('renders all twelve sources, licenses, and live metadata in About', () => {
     const constants = read('src/data/provenance.ts');
     for (const token of [...SOURCE_TOKENS, ...LICENSE_TOKENS]) {
       expect(constants, token).toContain(token);
     }
     expect(constants).toContain('microchip-atdf');
-    expect(constants).toContain('nrf-pacs');
+    expect(constants).not.toContain('nrf-pacs');
     const panel = read('src/components/about/ProvenancePanel.svelte');
     expect(panel).toContain('Catalog sources');
     expect(panel).toContain('PROVENANCE_SOURCES');
@@ -215,9 +206,9 @@ describe('multi-vendor documentation and attribution', () => {
     expect(landing).toContain('Plan a pinout');
   });
 
-  it('advertises all six vendors in the document metadata', () => {
+  it('advertises all five vendors in the document metadata', () => {
     const html = read('index.html');
-    expect(html).toContain('STM32 / CH32 / RP / ESP32 / Microchip SAM / Nordic');
+    expect(html).toContain('STM32 / CH32 / RP / ESP32 / Microchip SAM');
     expect(html).toContain('CubeMX-style');
   });
 });

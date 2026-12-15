@@ -192,13 +192,12 @@ describe('peripheral configuration detail and RP PIO panel', () => {
 describe('vendor-aware discovery and presets', () => {
   it('builds vendor tabs with live per-source counts', () => {
     const tabs = buildVendorTabs(meta, index);
-    expect(tabs.map((t) => t.id)).toEqual(['all', 'stm32', 'ch32', 'rp', 'esp32', 'microchip', 'nordic']);
+    expect(tabs.map((t) => t.id)).toEqual(['all', 'stm32', 'ch32', 'rp', 'esp32', 'microchip']);
     expect(tabs[1].count).toBe(meta.sources?.stm32?.chipCount);
     expect(tabs[2].count).toBe(meta.sources?.ch32?.chipCount);
     expect(tabs[3].count).toBe(meta.sources?.rp?.chipCount);
     expect(tabs[4].count).toBe(meta.sources?.esp32?.chipCount);
     expect(tabs[5].count).toBe(meta.sources?.microchip?.chipCount);
-    expect(tabs[6].count).toBe(meta.sources?.nordic?.chipCount);
   });
 
   it('filters the generated index by vendor, family and package', () => {

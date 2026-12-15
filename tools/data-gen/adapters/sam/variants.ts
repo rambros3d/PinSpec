@@ -1,6 +1,7 @@
 /** Part scope and ordercode metadata derived from ATDF `<variant>` elements. */
 import type { ChipPinoutMetadata, ChipVariantMetadata } from '../../../../src/core/types';
 import { SAM_ATDF_PATHS } from '../../sources';
+import { countPhysicalPins } from './pins';
 import type { AtdfDocument, AtdfPinout, AtdfVariant } from './types';
 
 /** One curated SAM family and the number of files declared for it. */
@@ -75,19 +76,44 @@ export function pinoutMetadata(
   return pinouts.map((pinout) => ({
     name: pinout.name,
     package: packageForPinout(pinout.name) ?? 'unknown',
-    pinCount: pinout.pins.length,
+    pinCount: countPhysicalPins(pinout),
   }));
 }
 
-/** Pinout selected for the shard: the first variant's pinout wins. */
-export function primaryPinout(doc: AtdfDocument): AtdfPinout | undefined {
-  const name = doc.variants[0]?.pinout;
-  return doc.pinouts.find((pinout) => pinout.name === name) ?? doc.pinouts[0];
+/** Preference order for selecting one primary package when an ATDF lists several. */
+function packagePriority(packageName: string): number {
+  const upper = packageName.toUpperCase();
+  if (/QFP/.test(upper)) return 0;
+  if (/QFN/.test(upper)) return 1;
+  if (/WLCSP|CSP/.test(upper)) return 4;
+  if (/BGA/.test(upper)) return 3;
+  return 2;
 }
 
-/** Package name of the primary pinout as declared by its variant. */
+function selectPrimaryVariant(doc: AtdfDocument): { variant?: AtdfVariant; pinout?: AtdfPinout } {
+  const pinoutByName = new Map(doc.pinouts.map((pinout) => [pinout.name, pinout]));
+  let best: { variant: AtdfVariant; pinout: AtdfPinout; rank: number; pins: number } | undefined;
+
+  for (const variant of doc.variants) {
+    const pinout = pinoutByName.get(variant.pinout);
+    if (!pinout) continue;
+    const rank = packagePriority(variant.package);
+    const pins = countPhysicalPins(pinout);
+    if (!best || rank < best.rank || (rank === best.rank && pins > best.pins)) {
+      best = { variant, pinout, rank, pins };
+    }
+  }
+
+  if (best) return { variant: best.variant, pinout: best.pinout };
+  return { variant: doc.variants[0], pinout: doc.pinouts[0] };
+}
+
+/** Pinout selected for the shard: prefers leaded QFP/QFN over BGA/WLCSP variants. */
+export function primaryPinout(doc: AtdfDocument): AtdfPinout | undefined {
+  return selectPrimaryVariant(doc).pinout;
+}
+
+/** Package name of the primary pinout as declared by its selected variant. */
 export function primaryPackage(doc: AtdfDocument): string {
-  return doc.variants.find((variant) => variant.pinout === primaryPinout(doc)?.name)?.package ??
-    doc.variants[0]?.package ??
-    'unknown';
+  return selectPrimaryVariant(doc).variant?.package ?? doc.variants[0]?.package ?? 'unknown';
 }

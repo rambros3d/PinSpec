@@ -5,14 +5,13 @@
  */
 export const PINSPEC_STATE_VERSION = 2;
 
-export type VendorId = 'stm32' | 'ch32' | 'rp' | 'esp32' | 'microchip' | 'nordic';
+export type VendorId = 'stm32' | 'ch32' | 'rp' | 'esp32' | 'microchip';
 
 export type MuxModel =
   | 'af' // Independent per-pin alternate functions (STM32, Microchip SAM)
   | 'remap-group' // Coupled peripheral AFIO remap slots (CH32)
   | 'funcsel-pio' // Per-pin FUNCSEL + shared PWM slices + flexible PIO (RP2040/RP235x)
-  | 'gpio-matrix' // ESP32 GPIO matrix: output fan-out, single-source inputs
-  | 'psel'; // Nordic PSEL: named function routed to any declared GPIO
+  | 'gpio-matrix'; // ESP32 GPIO matrix: output fan-out, single-source inputs
 
 export type PinTag =
   | 'debug-swd' // SWDIO / SWCLK
@@ -211,7 +210,7 @@ export interface CatalogVendorSource {
   evidenceFiles?: CatalogEvidenceFile[];
 }
 
-/** Stable identifiers of the thirteen upstream sources recorded by the gate. */
+/** Stable identifiers of the twelve upstream sources recorded by the gate. */
 export type CatalogSourceId =
   | 'st-open-pin-data'
   | 'stm32-data-generated'
@@ -224,10 +223,9 @@ export type CatalogSourceId =
   | 'esp-hal-metadata'
   | 'espressif-kicad'
   | 'esp-idf'
-  | 'microchip-atdf'
-  | 'nrf-pacs';
+  | 'microchip-atdf';
 
-/** The thirteen upstream source identifiers in deterministic order. */
+/** The twelve upstream source identifiers in deterministic order. */
 export const CATALOG_SOURCE_IDS: readonly CatalogSourceId[] = [
   'st-open-pin-data',
   'stm32-data-generated',
@@ -241,7 +239,6 @@ export const CATALOG_SOURCE_IDS: readonly CatalogSourceId[] = [
   'espressif-kicad',
   'esp-idf',
   'microchip-atdf',
-  'nrf-pacs',
 ];
 
 /** One upstream source record keyed by a stable `CatalogSourceId`. */
@@ -254,7 +251,7 @@ export interface CatalogSourceRecord {
 
 /**
  * `meta.json.sources` holds one per-vendor summary for every emitted vendor and
- * the thirteen canonical source records. Keys are declared explicitly so a
+ * the twelve canonical source records. Keys are declared explicitly so a
  * lookup by vendor id or source id resolves to one known record type.
  */
 export interface CatalogMetaSources {
@@ -263,7 +260,6 @@ export interface CatalogMetaSources {
   rp?: CatalogVendorSource;
   esp32?: CatalogVendorSource;
   microchip?: CatalogVendorSource;
-  nordic?: CatalogVendorSource;
   'st-open-pin-data'?: CatalogSourceRecord;
   'stm32-data-generated'?: CatalogSourceRecord;
   'ch32-device-data'?: CatalogSourceRecord;
@@ -276,7 +272,6 @@ export interface CatalogMetaSources {
   'espressif-kicad'?: CatalogSourceRecord;
   'esp-idf'?: CatalogSourceRecord;
   'microchip-atdf'?: CatalogSourceRecord;
-  'nrf-pacs'?: CatalogSourceRecord;
 }
 
 /** Generated catalog metadata; all counts and ratios live under `sources`. */
@@ -605,17 +600,15 @@ export function getChipMuxModel(chip: Pick<ChipData, 'muxModel' | 'vendor'>): Mu
   if (vendor === 'ch32') return 'remap-group';
   if (vendor === 'rp') return 'funcsel-pio';
   if (vendor === 'esp32') return 'gpio-matrix';
-  if (vendor === 'nordic') return 'psel';
   return 'af';
 }
 
 /**
  * True for mux models that route a signal to any eligible GPIO and therefore
- * share matrix-aware scarcity scoring and alternate discovery. ESP32 adds
- * output fan-out and route-capacity diagnostics; Nordic PSEL does not.
+ * use matrix-aware scarcity scoring and alternate discovery.
  */
 export function isFlexibleRoutingMux(model: MuxModel): boolean {
-  return model === 'gpio-matrix' || model === 'psel';
+  return model === 'gpio-matrix';
 }
 
 export function formatMuxLabel(
@@ -633,6 +626,5 @@ export function formatMuxLabel(
     return 'AFIO';
   }
   if (muxModel === 'gpio-matrix') return sig.signal;
-  if (muxModel === 'psel') return sig.funcLabel ?? sig.signal;
   return sig.af !== null ? `AF${sig.af}` : 'AFIO';
 }

@@ -405,8 +405,7 @@ function analyzeActiveRemaps(
 /**
  * Electrical diagnostics for flexible-routing vendors. Every trigger is
  * derived from chip data (tags, signal direction, peripheral names, declared
- * capacity). Electrical checks apply to both `gpio-matrix` and `psel`; Wi-Fi
- * and route-capacity checks remain specific to `gpio-matrix`.
+ * capacity) for flexible-routing (`gpio-matrix`) chips.
  */
 function analyzeMatrix(
   chip: ChipData,

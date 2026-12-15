@@ -61,6 +61,25 @@ describe('catalog error state and retry', () => {
     vi.unstubAllGlobals();
   });
 
+  it('detects HTML SPA fallback responses instead of throwing a JSON parse error', async () => {
+    vi.stubGlobal('fetch', async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'text/html; charset=utf-8' }),
+      json: async () => {
+        throw new SyntaxError("Unexpected token '<'");
+      },
+    }) as unknown as Response);
+    vi.resetModules();
+    const { catalogStore } = await import('../src/state/catalog.svelte.ts');
+
+    await catalogStore.ensureLoaded();
+    expect(catalogStore.indexError).toContain('received HTML instead of JSON');
+    expect(catalogStore.indexError).toContain('npm run gen-data');
+    expect(catalogStore.index).toHaveLength(0);
+    vi.unstubAllGlobals();
+  });
+
   it('shows the error row before the empty-results row', () => {
     const source = readSource('src/components/landing/QuickSearchBar.svelte');
     expect(source.indexOf('catalogStore.indexError')).toBeLessThan(

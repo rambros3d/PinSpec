@@ -188,9 +188,8 @@ function hasSpeedCriticalSignal(chip: ChipData, peripheral: string): boolean {
  * Scarcity score for one candidate pin. The optional placement context adds a
  * term that is exactly zero when no preference is enabled, so the default
  * allocator path keeps its original scores and assignments. Electrical penalty
- * terms apply to every flexible-routing mux (`gpio-matrix` and `psel`) and are
- * zero for vendors without the corresponding derived tags. Direct-route timing
- * remains specific to `gpio-matrix`.
+ * terms apply to flexible-routing muxes (`gpio-matrix`) and are zero for
+ * vendors without the corresponding derived tags.
  */
 export function computePinScarcityScore(
   pin: PinInfo,

@@ -100,11 +100,11 @@ describe('localStorage-only discovery preferences', () => {
   it('accepts only known vendor identifiers', async () => {
     installStorage();
     const module = await freshDiscoveryPreferences();
-    for (const vendor of ['stm32', 'ch32', 'rp', 'esp32', 'microchip', 'nordic'] as const) {
+    for (const vendor of ['stm32', 'ch32', 'rp', 'esp32', 'microchip'] as const) {
       expect(module.normalizeDiscoveryVendor(vendor)).toBe(vendor);
     }
     expect(module.normalizeDiscoveryVendor('all')).toBe('all');
-    for (const value of [undefined, null, 7, {}, 'unknown', 'ALL']) {
+    for (const value of [undefined, null, 7, {}, 'unknown', 'nordic', 'ALL']) {
       expect(module.normalizeDiscoveryVendor(value)).toBe('all');
     }
     expect(module.normalizeDiscoveryText(undefined)).toBe('');

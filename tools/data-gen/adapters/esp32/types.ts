@@ -80,11 +80,16 @@ export interface KicadSymbol {
   pins: KicadSymbolPin[];
 }
 
-/** Physical pad numbers from one footprint. */
+/** Physical edge classification for a numbered footprint pad. */
+export type PadSide = 'left' | 'bottom' | 'right' | 'top' | 'inner';
+
+/** Physical pad numbers and edge layout from one footprint. */
 export interface KicadFootprint {
   name: string;
   numberedPads: string[];
   hasExposedPad: boolean;
+  exposedPadNumbers?: string[];
+  padSides?: Record<string, PadSide>;
 }
 
 /** Signal-count evidence from the pinned `gpio_sig_map.h`. */

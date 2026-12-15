@@ -53,7 +53,8 @@ function loadStaticManifest(): Promise<Record<string, string> | null> {
   const url = dataUrl(import.meta.env.BASE_URL || '/', 'ic-photos.json');
   staticManifestPromise = fetch(url, { headers: { Accept: 'application/json' } })
     .then(async (response) => {
-      if (!response.ok) return null;
+      const contentType = response.headers?.get?.('content-type') ?? '';
+      if (!response.ok || contentType.toLowerCase().includes('text/html')) return null;
       const parsed: unknown = await response.json();
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
       const normalized: Record<string, string> = {};

@@ -37,10 +37,6 @@ export const LICENSE_ESP_IDF = 'Apache-2.0';
 export const ESP_IDF_REF = 'v5.4.1';
 /** License of the Microchip ATDF files in MPLAB Harmony dev packs. */
 export const LICENSE_MICROCHIP_ATDF = 'Apache-2.0';
-/** License of the nrf-pacs CMSIS-SVD definitions. */
-export const LICENSE_NRF_PACS = '0BSD';
-/** Pinned nrf-pacs revision used for the three raw SVD fetches. */
-export const NRF_PACS_SVD_REF = '458885527e5b323496304d688b2caff73b042be1';
 /**
  * Pinned `Microchip-MPLAB-Harmony/dev_packs` revision used for raw ATDF fetches.
  * A full clone of this repository is disproportionate for the 39 consumed
@@ -283,7 +279,6 @@ export function rpSourceSpecs(cacheDir: string = defaultCacheDir()): SourceSpec[
           url: `${zephyrBase}/dts/vendor/raspberrypi/rpi_pico/rp2350b.dtsi`,
           path: 'dts/vendor/raspberrypi/rpi_pico/rp2350b.dtsi',
         },
-        ...ZEPHYR_NORDIC_FILES.map((file) => ({ url: `${zephyrBase}/${file}`, path: file })),
       ],
     },
     {
@@ -309,9 +304,40 @@ export const ESP_IDF_HEADER_PATHS = [
 /** KiCad symbol and footprint files consumed by the ESP32 adapter. */
 export const ESP_KICAD_FILES = [
   'symbols/Espressif.kicad_sym',
-  'footprints/Espressif.pretty/QFN-32-1EP_4x4mm_P0.4mm_EP2.9x2.9mm.kicad_mod',
-  'footprints/Espressif.pretty/QFN-48-1EP_5x5mm_P0.35mm_EP3.7x3.7mm.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-C3-MINI-1.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-C3-MINI-1U.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-C3-WROOM-02.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-C5-MINI-1.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-C5-MINI-1U.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-C5-WROOM-1.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-C5-WROOM-1U.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-C6-MINI-1.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-C6-WROOM-1.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-C61-WROOM-1.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-C61-WROOM-1U.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-H2-MINI-1.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-H2-WROOM-02C.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-MINI-1.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-P4.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-PICO-MINI-02.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-S2-MINI-1.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-S2-MINI-2.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-S2-MINI-2U.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-S2-WROOM.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-S3-MINI-1.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-S3-WROOM-1.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-S3-WROOM-2.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-S31-WROOM-1.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-S31-WROOM-1U.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-S31-WROOM-3.kicad_mod',
   'footprints/Espressif.pretty/ESP32-WROOM-32E.kicad_mod',
+  'footprints/Espressif.pretty/ESP32-WROOM-DA.kicad_mod',
+  'footprints/Espressif.pretty/ESP8684-WROOM-02C.kicad_mod',
+  'footprints/Espressif.pretty/ESP8685-WROOM-06.kicad_mod',
+  'footprints/Espressif.pretty/QFN-32-1EP_4x4mm_P0.4mm_EP2.9x2.9mm.kicad_mod',
+  'footprints/Espressif.pretty/QFN-40-1EP_5x5mm_P0.4mm_EP3.3x3.3mm.kicad_mod',
+  'footprints/Espressif.pretty/QFN-48-1EP_5x5mm_P0.35mm_EP3.7x3.7mm.kicad_mod',
+  'footprints/Espressif.pretty/QFN-80-1EP_8x8mm_P0.35mm_EP6.5x6.5mm.kicad_mod',
 ] as const;
 
 /** Source declarations for the ESP32 vendor adapter. */
@@ -368,60 +394,6 @@ export function microchipAtdfSourceSpecs(cacheDir: string = defaultCacheDir()): 
   ];
 }
 
-/** SVD files consumed by the Nordic adapter, fetched from a pinned nrf-pacs ref. */
-export const NRF_PACS_SVD_FILES = [
-  'nrf52840.svd',
-  'nrf5340-app.svd',
-  'nrf5340-net.svd',
-] as const;
-
-/** Zephyr Nordic device-tree, pinctrl binding, and pinctrl header paths. */
-export const ZEPHYR_NORDIC_FILES = [
-  'dts/arm/nordic/nrf52840.dtsi',
-  'dts/arm/nordic/nrf5340_cpuapp.dtsi',
-  'dts/arm/nordic/nrf5340_cpuapp_peripherals.dtsi',
-  'dts/arm/nordic/nrf5340_cpuapp_qkaa.dtsi',
-  'dts/arm/nordic/nrf5340_cpunet.dtsi',
-  'dts/bindings/pinctrl/nordic,nrf-pinctrl.yaml',
-  'include/zephyr/dt-bindings/pinctrl/nrf-pinctrl.h',
-] as const;
-
-/** KiCad Nordic symbol files consumed by the Nordic adapter. */
-export const KICAD_NORDIC_FILES = [
-  'nRF52840.kicad_sym',
-  'nRF5340-QKxx.kicad_sym',
-] as const;
-
-/** Source declarations for the Nordic pilot selectors. */
-export function nordicSourceSpecs(cacheDir: string = defaultCacheDir()): SourceSpec[] {
-  const kicadBase = 'https://gitlab.com/kicad/libraries/kicad-symbols/-/raw/master';
-  const svdBase = `https://raw.githubusercontent.com/nrf-rs/nrf-pacs/${NRF_PACS_SVD_REF}/svds`;
-  return [
-    {
-      id: 'nrf-pacs',
-      url: 'https://github.com/nrf-rs/nrf-pacs',
-      dir: path.join(cacheDir, 'nrf-pacs'),
-      license: LICENSE_NRF_PACS,
-      rawFiles: NRF_PACS_SVD_FILES.map((file) => ({
-        url: `${svdBase}/${file}`,
-        path: `svds/${file}`,
-      })),
-    },
-    // Zephyr evidence is declared once by the RP adapter and shared here.
-    ...rpSourceSpecs(cacheDir).filter((spec) => spec.id === 'zephyr'),
-    {
-      id: 'kicad-mcu-nordic',
-      url: 'https://gitlab.com/kicad/libraries/kicad-symbols',
-      dir: path.join(cacheDir, 'kicad-nordic'),
-      license: LICENSE_KICAD,
-      rawFiles: KICAD_NORDIC_FILES.map((file) => ({
-        url: `${kicadBase}/MCU_Nordic.kicad_symdir/${file}`,
-        path: `MCU_Nordic.kicad_symdir/${file}`,
-      })),
-    },
-  ];
-}
-
 /** Every source configured for the current pipeline (used by CI pre-fetch). */
 export const SOURCE_SPECS: SourceSpec[] = [
   ...stm32SourceSpecs(),
@@ -429,7 +401,6 @@ export const SOURCE_SPECS: SourceSpec[] = [
   ...rpSourceSpecs(),
   ...esp32SourceSpecs(),
   ...microchipAtdfSourceSpecs(),
-  ...nordicSourceSpecs(),
 ];
 
 function main(): void {

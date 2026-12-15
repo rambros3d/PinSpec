@@ -68,6 +68,22 @@ export function createEsp32ReferenceGate(): Gate {
           }
         }
       }
+      for (const [id, chip] of ctx.chips) {
+        if (chip.vendor !== 'esp32') continue;
+        if (chip.package.pinCount !== chip.pins.length) {
+          errors.push(
+            `esp32 gate: ${id} package.pinCount (${chip.package.pinCount}) disagrees with pins.length (${chip.pins.length}).`,
+          );
+        }
+        if (chip.package.kind === 'perimeter' && chip.package.sides) {
+          const sideSum = chip.package.sides.reduce((a, b) => a + b, 0);
+          if (sideSum !== chip.pins.length) {
+            errors.push(
+              `esp32 gate: ${id} package.sides [${chip.package.sides.join(',')}] sums to ${sideSum}, expected ${chip.pins.length}.`,
+            );
+          }
+        }
+      }
       return result('esp32-reference-parts', errors);
     },
   };

@@ -104,15 +104,14 @@ describe('SAM source declarations and adapter registration', () => {
     expect(specs[0].rawFiles?.map((file) => file.path)).toEqual([...SAM_ATDF_PATHS]);
   });
 
-  it('adds one canonical id and registers the strict SAM adapter before Nordic', () => {
-    expect(CATALOG_SOURCE_IDS).toHaveLength(13);
+  it('adds one canonical id and registers the strict SAM adapter', () => {
+    expect(CATALOG_SOURCE_IDS).toHaveLength(12);
     expect(CATALOG_SOURCE_IDS).toContain('microchip-atdf');
     expect(canonicalSourceId('microchip-atdf')).toBe('microchip-atdf');
     expect(DEFAULT_ADAPTERS.map((adapter) => adapter.vendor)).toEqual([
-      'stm32', 'ch32', 'rp', 'esp32', 'microchip', 'nordic',
+      'stm32', 'ch32', 'rp', 'esp32', 'microchip',
     ]);
     expect(DEFAULT_ADAPTERS[4]).toBe(samAdapter);
-    expect(DEFAULT_ADAPTERS[5].vendor).toBe('nordic');
     expect(samAdapter.strict).toBe(true);
     expect(createSamGates().map((gate) => gate.name)).toEqual([
       'sam-reference-parts', 'sam-shard-values', 'sam-provenance',
@@ -185,10 +184,31 @@ describe('geometry, AF mapping and evidence', () => {
     expect(pins.find((pin) => pin.name === 'VDDIO')?.type).toBe('power');
     expect(pins.find((pin) => pin.name === 'RESET_N')?.type).toBe('reset');
     expect(buildPackage(doc.pinouts[0], 'TQFP48')).toMatchObject({
-      kind: 'perimeter', pinCount: 7, sides: [4, 0, 3, 0],
+      kind: 'perimeter', pinCount: 6, sides: [2, 1, 2, 1],
     });
     expect(gridGeometry(['A1', 'A2', 'B1', 'B2'])).toEqual({
       rows: ['A', 'B'], cols: [1, 2],
+    });
+
+    // QFN32 with an underside thermal GND pad strips GND into hasExposedPad
+    // and keeps a 4-sided 8x8x8x8 perimeter layout instead of a 2-sided fallback.
+    const qfn32Pinout = {
+      name: 'SAMD21EM',
+      pins: [
+        ...Array.from({ length: 32 }, (_, i) => ({ position: String(i + 1), pad: `PA${i}` })),
+        { position: 'GND', pad: 'GNDANA' },
+      ],
+    };
+    const qfn32Deferred: string[] = [];
+    const qfn32Pins = buildPins(qfn32Pinout, (reason) => qfn32Deferred.push(reason));
+    expect(qfn32Pins).toHaveLength(32);
+    expect(qfn32Deferred).toEqual([]);
+    expect(buildPackage(qfn32Pinout, 'QFN32')).toEqual({
+      name: 'QFN32',
+      kind: 'perimeter',
+      pinCount: 32,
+      sides: [8, 8, 8, 8],
+      hasExposedPad: true,
     });
   });
 
@@ -239,7 +259,12 @@ describe('strict SAM gates', () => {
       core: 'Cortex-M4',
       flashKb: 256,
       ramKb: 32,
-      package: { name: 'TQFP', kind: 'perimeter', pinCount, sides: [1, 1, 1, 1] },
+      package: {
+        name: 'TQFP',
+        kind: 'perimeter',
+        pinCount,
+        sides: [pinCount / 4, pinCount / 4, pinCount / 4, pinCount / 4],
+      },
       pins: [
         {
           pos: '1', name: 'PA00', type: 'io',
@@ -348,7 +373,17 @@ describe('generated SAM catalog', () => {
     expect(d21.capabilityEvidence?.interrupts.length).toBeGreaterThan(0);
     for (const chip of result.chips.values()) {
       expect(findInvalidValues(chip)).toEqual([]);
+      expect(chip.package.pinCount).toBe(chip.pins.length);
+      if (chip.package.kind === 'perimeter' && chip.package.sides) {
+        expect(chip.package.sides.reduce((a, b) => a + b, 0)).toBe(chip.pins.length);
+      }
     }
+    const e18 = result.chips.get('ATSAMD21E18A')!;
+    expect(e18.package.pinCount).toBe(32);
+    expect(e18.package.sides).toEqual([8, 8, 8, 8]);
+    const p20 = result.chips.get('ATSAMD51P20A')!;
+    expect(p20.package.name).toBe('TQFP128');
+    expect(p20.package.sides).toEqual([32, 32, 32, 32]);
     expect(context.warnings.all().every((warning) => warning.vendor === 'microchip')).toBe(true);
   });
 });

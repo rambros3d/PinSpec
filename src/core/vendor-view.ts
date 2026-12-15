@@ -178,7 +178,7 @@ export interface VendorTab {
  * back to the compact index, and the total from the index itself.
  */
 export function buildVendorTabs(meta: CatalogMeta | null, index: CatalogIndexEntry[]): VendorTab[] {
-  const vendors: VendorId[] = ['stm32', 'ch32', 'rp', 'esp32', 'microchip', 'nordic'];
+  const vendors: VendorId[] = ['stm32', 'ch32', 'rp', 'esp32', 'microchip'];
   const allLabel = 'All';
   return [
     { id: 'all', label: allLabel, count: index.length },

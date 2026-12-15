@@ -20,6 +20,53 @@ import type {
   MetadataDevice,
 } from './types';
 import { displayFamily } from './gpio-tool';
+import { parseKicadFootprintProperty } from './kicad';
+
+/** Distributes `count` pins evenly across 4 sides with sum(sides) === count. */
+function fourSideCounts(count: number): [number, number, number, number] {
+  const base = Math.floor(count / 4);
+  const rem = count % 4;
+  return [
+    base + (rem >= 1 ? 1 : 0),
+    base + (rem >= 3 ? 1 : 0),
+    base + (rem >= 2 ? 1 : 0),
+    base,
+  ];
+}
+
+/** Resolves perimeter `[left, bottom, right, top]` counts matching `pins.length`. */
+function resolveEspSides(
+  pins: PinInfo[],
+  footprint?: KicadFootprint,
+): [number, number, number, number] {
+  if (footprint?.padSides && pins.length > 0) {
+    let left = 0;
+    let bottom = 0;
+    let right = 0;
+    let top = 0;
+    let unmatched = 0;
+    for (const pin of pins) {
+      const side = footprint.padSides[pin.pos];
+      if (side === 'left') left++;
+      else if (side === 'bottom') bottom++;
+      else if (side === 'right') right++;
+      else if (side === 'top') top++;
+      else unmatched++;
+    }
+    const matched = left + bottom + right + top;
+    if (matched > 0) {
+      // Place any synthetic/unmapped pins on the active trailing edge so no pin is dropped.
+      if (unmatched > 0) {
+        if (top > 0) top += unmatched;
+        else if (right > 0) right += unmatched;
+        else if (bottom > 0) bottom += unmatched;
+        else left += unmatched;
+      }
+      return [left, bottom, right, top];
+    }
+  }
+  return fourSideCounts(pins.length);
+}
 
 /** Map an upstream function name to the declarative peripheral kind. */
 function kindFor(functionName: string): PeripheralKind {
@@ -66,21 +113,47 @@ export function buildEspChip(
     if (signal.id !== null) signalById.set(`OUT${signal.id}`, 'output');
   }
 
-  const pins: PinInfo[] = [];
-  // The footprint declares the exposed thermal pad as its highest-numbered
-  // copper pad; the symbol's matching pin is the ground connection for it and
-  // is not a distinct perimeter pad.
-  const exposedPadNumber = footprint?.hasExposedPad
-    ? String(Math.max(...footprint.numberedPads.map(Number)))
-    : null;
+  const symbolFootprint = parseKicadFootprintProperty(symbol?.footprint ?? '');
   const sourcePins = symbol?.pins ?? Array.from(gpios.values()).map((gpio) => ({
     number: `${gpio.pin}`,
     name: `GPIO${gpio.pin}`,
     electrical: 'bidirectional',
   }));
+  const maxSymbolPad = sourcePins.reduce((max, pin) => {
+    const n = /^\d+$/.test(pin.number) ? Number(pin.number) : 0;
+    return n > max ? n : max;
+  }, 0);
+
+  // Identify exposed/inner thermal pads strictly for this chip's matched
+  // footprint or symbol Footprint property so real perimeter pins are never stripped.
+  const exposedPads = new Set<string>();
+  const footprintMatchesSymbol =
+    Boolean(footprint) &&
+    (!symbolFootprint ||
+      footprint!.name === symbolFootprint.rawName ||
+      footprint!.name.replace(/-1EP.*$/, '').toUpperCase() === symbolFootprint.packageName.toUpperCase());
+
+  if (footprintMatchesSymbol && footprint?.exposedPadNumbers && footprint.exposedPadNumbers.length > 0) {
+    for (const padNum of footprint.exposedPadNumbers) exposedPads.add(padNum);
+  } else if (footprintMatchesSymbol && footprint?.hasExposedPad && footprint.numberedPads.length > 0) {
+    const maxFootprintPad = Math.max(...footprint.numberedPads.map(Number));
+    if (maxFootprintPad === maxSymbolPad) exposedPads.add(String(maxFootprintPad));
+  } else if (symbolFootprint?.hasExposedPad && symbolFootprint.declaredPerimeterPads !== null) {
+    const expectedEp = String(symbolFootprint.declaredPerimeterPads + 1);
+    if (sourcePins.some((pin) => pin.number === expectedEp)) {
+      exposedPads.add(expectedEp);
+    }
+  }
+
+  const hasExposedPad =
+    Boolean(footprintMatchesSymbol && footprint?.hasExposedPad) ||
+    Boolean(symbolFootprint?.hasExposedPad) ||
+    exposedPads.size > 0;
+
+  const pins: PinInfo[] = [];
 
   for (const source of sourcePins) {
-    if (exposedPadNumber !== null && source.number === exposedPadNumber) continue;
+    if (exposedPads.has(source.number)) continue;
     const gpioMatch = /GPIO(\d+)/.exec(source.name);
     const gpioNumber = gpioMatch ? Number(gpioMatch[1]) : null;
     const gpio = gpioNumber === null ? undefined : target?.gpios.get(gpioNumber);
@@ -182,13 +255,26 @@ export function buildEspChip(
     if (pin.tags) pin.tags = Array.from(new Set(pin.tags));
   }
 
-  const padCount = footprint?.numberedPads.length ?? pins.length;
+  const sides = resolveEspSides(pins, footprintMatchesSymbol ? footprint : undefined);
+  const equalFourSided =
+    sides[0] > 0 && sides[0] === sides[1] && sides[1] === sides[2] && sides[2] === sides[3];
+  const rawPackageName =
+    symbolFootprint?.packageName ??
+    (footprintMatchesSymbol ? footprint?.name.replace(/-1EP.*$/, '') : undefined) ??
+    `QFN-${pins.length}`;
+  // Bare dies whose KiCad footprint is named after the chip itself (e.g. ESP32-P4)
+  // are normalized to QFN-<N> when the footprint confirms 4 equal perimeter sides + EP.
+  const packageName =
+    !module && equalFourSided && hasExposedPad && !/QFN|LGA|QFP|BGA/i.test(rawPackageName)
+      ? `QFN-${pins.length}`
+      : rawPackageName;
+
   const packageInfo: PackageInfo = {
-    name: footprint?.name.replace(/-1EP.*$/, '') ?? `${display}-QFN`,
+    name: packageName,
     kind: 'perimeter',
     pinCount: pins.length,
-    sides: [Math.ceil(padCount / 4), Math.floor(padCount / 4), Math.ceil(padCount / 4), Math.floor(padCount / 4)],
-    ...(footprint?.hasExposedPad ? { hasExposedPad: true } : {}),
+    sides,
+    ...(hasExposedPad ? { hasExposedPad: true } : {}),
   };
 
   const peripherals: Record<string, PeripheralInfo> = {};

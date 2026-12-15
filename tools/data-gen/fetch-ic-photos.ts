@@ -25,7 +25,7 @@ const OUTPUT_PATH = path.join(ROOT, 'public', 'data', 'ic-photos.json');
 
 const JLCSEARCH_BASE = 'https://jlcsearch.tscircuit.com';
 const LCSC_DETAIL_BASE = 'https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=';
-const CONCURRENCY = 4;
+const CONCURRENCY = 10;
 const REQUEST_TIMEOUT_MS = 8000;
 
 async function fetchJson(url: string): Promise<unknown> {
@@ -88,9 +88,10 @@ async function main(): Promise<void> {
       const partId = pending[cursor++];
       cache[partId] = await resolvePhotoFilename(partId);
       fetched += 1;
-      if (fetched % 50 === 0) {
+      if (fetched % 100 === 0) {
         fs.mkdirSync(path.dirname(CACHE_PATH), { recursive: true });
         fs.writeFileSync(CACHE_PATH, JSON.stringify(cache));
+        console.log(`Processed ${fetched}/${pending.length} parts...`);
       }
     }
   }

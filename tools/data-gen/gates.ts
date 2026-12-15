@@ -242,7 +242,7 @@ export function createProvenanceGate(
           }
         }
       }
-      for (const vendor of ['stm32', 'ch32', 'rp', 'esp32', 'microchip', 'nordic'] as VendorId[]) {
+      for (const vendor of ['stm32', 'ch32', 'rp', 'esp32', 'microchip'] as VendorId[]) {
         const entry = meta.sources?.[vendor];
         if (!entry) continue;
         if (!Number.isFinite(entry.chipCount) || entry.chipCount < 0) {
@@ -273,7 +273,7 @@ export function createProvenanceGate(
           }
         }
       }
-      const vendorChipCount = (['stm32', 'ch32', 'rp', 'esp32', 'microchip', 'nordic'] as VendorId[])
+      const vendorChipCount = (['stm32', 'ch32', 'rp', 'esp32', 'microchip'] as VendorId[])
         .reduce((total, vendor) => total + (meta.sources?.[vendor]?.chipCount ?? 0), 0);
       if (vendorChipCount !== ctx.index.length) {
         errors.push(

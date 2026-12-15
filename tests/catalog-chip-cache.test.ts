@@ -67,6 +67,20 @@ describe('catalog chip cache', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('rejects HTML SPA fallback responses with a clear error', async () => {
+    stubFetch(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'text/html; charset=utf-8' }),
+      json: async () => {
+        throw new SyntaxError("Unexpected token '<'");
+      },
+    }));
+    await expect(catalogStore.loadChip('HTML-FALLBACK')).rejects.toThrow(
+      'received HTML instead of JSON',
+    );
+  });
+
   it('evicts the least recently used chip at the documented cap', async () => {
     expect(MAX_CACHED_CHIPS).toBe(48);
     const calls = stubFetch(async (call) => okResponse(chip(call.url.split('/').pop()!.replace('.json', ''))));

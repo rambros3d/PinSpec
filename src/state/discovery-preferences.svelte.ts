@@ -18,7 +18,6 @@ const VENDOR_IDS: readonly VendorId[] = [
   'rp',
   'esp32',
   'microchip',
-  'nordic',
 ];
 
 export interface DiscoveryFilterSnapshot {

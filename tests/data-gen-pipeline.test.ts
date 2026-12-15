@@ -321,12 +321,12 @@ describe('metadata and warnings', () => {
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
     expect(doc.warningCount).toBe(doc.warnings.length);
     expect(doc.warnings.every((w: { vendor: string }) => typeof w.vendor === 'string')).toBe(true);
-    const otherWarnings = ['ch32', 'rp', 'esp32', 'microchip', 'nordic'].reduce(
+    const otherWarnings = ['ch32', 'rp', 'esp32', 'microchip'].reduce(
       (sum, vendor) => sum + (doc.warningsByVendor[vendor] ?? 0),
       0,
     );
     expect(doc.warningsByVendor.stm32).toBe(doc.warningCount - otherWarnings);
-    const vendorIds = ['stm32', 'ch32', 'rp', 'esp32', 'microchip', 'nordic'];
+    const vendorIds = ['stm32', 'ch32', 'rp', 'esp32', 'microchip'];
     const totalChips = vendorIds.reduce(
       (sum, vendor) => sum + (meta.sources[vendor]?.chipCount ?? 0),
       0,
@@ -442,7 +442,7 @@ describe('generated artifacts after gen-data', () => {
     if (!fs.existsSync(metaPath) || !fs.existsSync(indexPath)) return;
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
     const index = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
-    const vendorChips = ['stm32', 'ch32', 'rp', 'esp32', 'microchip', 'nordic'].reduce(
+    const vendorChips = ['stm32', 'ch32', 'rp', 'esp32', 'microchip'].reduce(
       (sum, vendor) => sum + (meta.sources[vendor]?.chipCount ?? 0),
       0,
     );

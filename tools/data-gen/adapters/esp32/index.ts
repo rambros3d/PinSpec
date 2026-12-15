@@ -54,12 +54,12 @@ function readFootprints(cacheDir: string): Map<string, KicadFootprint> {
   return out;
 }
 
-function dieFootprint(family: string, footprints: Map<string, KicadFootprint>): KicadFootprint | undefined {
-  const preferred =
-    family === 'esp32c3'
-      ? 'QFN-32-1EP_4x4mm_P0.4mm_EP2.9x2.9mm'
-      : 'QFN-48-1EP_5x5mm_P0.35mm_EP3.7x3.7mm';
-  return footprints.get(preferred);
+function footprintForSymbol(
+  symbol: KicadSymbol | undefined,
+  footprints: Map<string, KicadFootprint>,
+): KicadFootprint | undefined {
+  const footprintName = (symbol?.footprint ?? '').split(':')[1] ?? '';
+  return footprintName ? footprints.get(footprintName) : undefined;
 }
 
 /** Generate every available die, MPN, and module shard. */
@@ -107,20 +107,27 @@ export function generateEsp32(ctx: AdapterContext): AdapterResult {
     const target = targets.get(family);
     const symbolName = symbolForFamily(displayFamily(family), symbols);
     const symbol = symbolName ? symbols.get(symbolName) : undefined;
-    const footprint = dieFootprint(family, footprints);
+    const footprint = footprintForSymbol(symbol, footprints);
     const die = buildEspChip(displayFamily(family), family, { target, device, symbol, footprint });
     add(die.chip.id, die.chip, die.deferred);
 
     for (const soc of target?.soc.values() ?? []) {
       if (soc.flashKb === null) continue;
-      const mpn = buildEspChip(soc.name, family, { target, device, symbol, footprint, soc });
+      const mpnSymbol = symbols.get(soc.name) ?? symbol;
+      const mpnFootprint = footprintForSymbol(mpnSymbol, footprints);
+      const mpn = buildEspChip(soc.name, family, {
+        target,
+        device,
+        symbol: mpnSymbol,
+        footprint: mpnFootprint,
+        soc,
+      });
       add(mpn.chip.id, mpn.chip, mpn.deferred);
     }
 
     for (const module of modules.filter((item) => item.baseFamily === family)) {
       const moduleSymbol = symbols.get(module.symbol);
-      const footprintName = (moduleSymbol?.footprint ?? '').split(':')[1] ?? '';
-      const moduleFootprint = footprints.get(footprintName) ?? footprint;
+      const moduleFootprint = footprintForSymbol(moduleSymbol, footprints);
       const built = buildEspChip(module.id, family, {
         target,
         device,

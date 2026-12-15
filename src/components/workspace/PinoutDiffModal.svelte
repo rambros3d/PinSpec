@@ -362,7 +362,7 @@
               Before: {beforeSlot.snapshot?.mcuId}
             </p>
             {#if beforeSlot.chip && beforeSlot.snapshot}
-              <div class="relative overflow-auto max-h-[40dvh] bg-base-100 bg-dot-grid">
+              <div data-theme="fantasy" class="canvas-light-surface relative overflow-auto max-h-[40dvh] rounded-field bg-base-100 bg-dot-grid text-base-content">
                 <div bind:this={beforePreviewEl}>
                   {#if beforeSlot.chip.package.kind === 'grid'}
                     <GridPackage
@@ -404,7 +404,7 @@
               After: {afterSlot.snapshot?.mcuId}
             </p>
             {#if afterSlot.chip && afterSlot.snapshot}
-              <div class="relative overflow-auto max-h-[40dvh] bg-base-100 bg-dot-grid">
+              <div data-theme="fantasy" class="canvas-light-surface relative overflow-auto max-h-[40dvh] rounded-field bg-base-100 bg-dot-grid text-base-content">
                 <div bind:this={afterPreviewEl}>
                   {#if afterSlot.chip.package.kind === 'grid'}
                     <GridPackage

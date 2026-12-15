@@ -21,7 +21,6 @@
     rp: ['kicad', 'pico-sdk', 'zephyr', 'raspberry-pi-docs'],
     esp32: ['esp-gpio-tool', 'esp-hal-metadata', 'espressif-kicad', 'esp-idf'],
     microchip: ['microchip-atdf'],
-    nordic: ['nrf-pacs'],
   };
 
   function formatSyncDate(iso: string | undefined): string {

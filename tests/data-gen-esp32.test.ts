@@ -11,7 +11,12 @@ import {
 import { readEspIdfSignalCounts } from '../tools/data-gen/adapters/esp32/esp-idf';
 import { displayFamily, readGpioToolTargets } from '../tools/data-gen/adapters/esp32/gpio-tool';
 import { buildEspChip } from '../tools/data-gen/adapters/esp32/join';
-import { parseEspKicadFootprint, parseEspKicadSymbols } from '../tools/data-gen/adapters/esp32/kicad';
+import {
+  expandKicadPinNumbers,
+  parseEspKicadFootprint,
+  parseEspKicadSymbols,
+  parseKicadFootprintProperty,
+} from '../tools/data-gen/adapters/esp32/kicad';
 import { readEspMetadata } from '../tools/data-gen/adapters/esp32/metadata';
 import { buildEspModules, symbolForFamily } from '../tools/data-gen/adapters/esp32/modules';
 import type { EspModule } from '../tools/data-gen/adapters/esp32/types';
@@ -90,8 +95,8 @@ describe('ESP32 source declarations and provenance ids', () => {
     expect(specs[2].rawFiles).toHaveLength(ESP_KICAD_FILES.length);
   });
 
-  it('keeps thirteen canonical ids and a distinct espressif-kicad mapping', () => {
-    expect(CATALOG_SOURCE_IDS).toHaveLength(13);
+  it('keeps twelve canonical ids and a distinct espressif-kicad mapping', () => {
+    expect(CATALOG_SOURCE_IDS).toHaveLength(12);
     expect(canonicalSourceId('espressif-kicad')).toBe('espressif-kicad');
     expect(canonicalSourceId('kicad-symbols')).toBe('kicad');
     expect(canonicalSourceId('esp-gpio-tool')).toBe('esp-gpio-tool');
@@ -99,9 +104,9 @@ describe('ESP32 source declarations and provenance ids', () => {
     expect(canonicalSourceId('esp-idf')).toBe('esp-idf');
   });
 
-  it('registers the strict ESP32 adapter before the SAM and Nordic adapters', () => {
+  it('registers the strict ESP32 adapter before the SAM adapter', () => {
     expect(DEFAULT_ADAPTERS.map((adapter) => adapter.vendor)).toEqual([
-      'stm32', 'ch32', 'rp', 'esp32', 'microchip', 'nordic',
+      'stm32', 'ch32', 'rp', 'esp32', 'microchip',
     ]);
     expect(esp32Adapter.strict).toBe(true);
     expect(esp32Adapter.vendor).toBe('esp32');
@@ -149,6 +154,23 @@ describe('ESP32 first-party parsers', () => {
     );
     expect(footprint.numberedPads).toHaveLength(33);
     expect(footprint.hasExposedPad).toBe(true);
+    expect(footprint.exposedPadNumbers).toContain('33');
+
+    const qfn48 = parseEspKicadFootprint(
+      fs.readFileSync(path.join(FOOTPRINT_DIR, 'QFN-48-1EP_5x5mm_P0.35mm_EP3.7x3.7mm.kicad_mod'), 'utf8'),
+      'QFN-48',
+    );
+    // Pad 49 is segmented in KiCad; deduplication keeps 49 unique numbered pads (1..48 + EP 49).
+    expect(qfn48.numberedPads).toHaveLength(49);
+    expect(qfn48.exposedPadNumbers).toContain('49');
+
+    expect(expandKicadPinNumbers('[1,2,11,14,36-38]')).toEqual(['1', '2', '11', '14', '36', '37', '38']);
+    expect(parseKicadFootprintProperty('Package_DFN_QFN:QFN-56-1EP_7x7mm_P0.4mm_EP5.6x5.6mm')).toEqual({
+      rawName: 'QFN-56-1EP_7x7mm_P0.4mm_EP5.6x5.6mm',
+      packageName: 'QFN-56',
+      declaredPerimeterPads: 56,
+      hasExposedPad: true,
+    });
   });
 
   it('cross-checks pinned ESP-IDF signal counts', () => {
@@ -229,6 +251,36 @@ describe('ESP32 join and module emission', () => {
     expect(result.chips.get('ESP32-C3FH4')?.flashKb).toBe(4096);
     expect(result.chips.has('ESP32-WROOM-E')).toBe(true);
     expect(result.index.every((entry) => !Number.isNaN(entry.flashKb as number))).toBe(true);
+
+    // Package names and perimeter side counts match each part's real footprint.
+    expect(result.chips.get('ESP32')?.package).toMatchObject({
+      name: 'QFN-48', pinCount: 48, sides: [12, 12, 12, 12], hasExposedPad: true,
+    });
+    expect(result.chips.get('ESP32-C3')?.package).toMatchObject({
+      name: 'QFN-32', pinCount: 32, sides: [8, 8, 8, 8], hasExposedPad: true,
+    });
+    expect(result.chips.get('ESP32-S3')?.package).toMatchObject({
+      name: 'QFN-56', pinCount: 56, sides: [14, 14, 14, 14], hasExposedPad: true,
+    });
+    expect(result.chips.get('ESP32-C6')?.package).toMatchObject({
+      name: 'QFN-40', pinCount: 40, sides: [10, 10, 10, 10], hasExposedPad: true,
+    });
+    expect(result.chips.get('ESP32-P4')?.package).toMatchObject({
+      name: 'QFN-104', pinCount: 104, sides: [26, 26, 26, 26], hasExposedPad: true,
+    });
+    expect(result.chips.get('ESP32-WROOM-E')?.package.sides?.[3]).toBe(0);
+    expect(result.chips.get('ESP32-S3-WROOM-1')?.package).toMatchObject({
+      name: 'ESP32-S3-WROOM-1', pinCount: 40, sides: [14, 12, 14, 0], hasExposedPad: true,
+    });
+    expect(result.chips.get('ESP32-C6-WROOM-1')?.package).toMatchObject({
+      name: 'ESP32-C6-WROOM-1', pinCount: 28, sides: [14, 0, 14, 0], hasExposedPad: true,
+    });
+    for (const chip of result.chips.values()) {
+      expect(chip.package.pinCount).toBe(chip.pins.length);
+      if (chip.package.kind === 'perimeter' && chip.package.sides) {
+        expect(chip.package.sides.reduce((a, b) => a + b, 0)).toBe(chip.pins.length);
+      }
+    }
   });
 
   it('emits provenance-backed module identity only on module shards', () => {

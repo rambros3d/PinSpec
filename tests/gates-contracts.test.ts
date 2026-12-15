@@ -13,8 +13,6 @@ import {
 } from '../tools/data-gen/adapters/ch32';
 import { rpReferenceGate } from '../tools/data-gen/adapters/rp';
 import { createSamGates, samAdapter } from '../tools/data-gen/adapters/sam';
-import { createNordicGates, nordicAdapter } from '../tools/data-gen/adapters/nordic';
-import { generateNordicParts } from '../tools/data-gen/adapters/nordic/parts';
 import { buildMetaDocument, buildSourceRegistry } from '../tools/data-gen/artifacts';
 import { indexGeometryFromPackage } from '../tools/data-gen/helpers';
 import { findGeometryProblems } from '../tools/data-gen/gates';
@@ -320,7 +318,7 @@ describe('provenance and warning contracts', () => {
       : {}),
   }));
 
-  it('emits all thirteen source ids with sha, url, and license', () => {
+  it('emits all twelve source ids with sha, url, and license', () => {
     const registry = buildSourceRegistry(sources);
     for (const id of CATALOG_SOURCE_IDS) {
       expect(registry[id], id).toBeDefined();
@@ -417,21 +415,6 @@ describe('provenance and warning contracts', () => {
     expect(createWarningsContractGate().evaluate(ctx([], { warningDoc: doc })).errors).toEqual([]);
   });
 
-  it('accepts a deferred Nordic part with vendor attribution', () => {
-    const collector = createWarningCollector();
-    collector.add({
-      id: 'nRF54L15',
-      vendor: 'nordic',
-      source: 'nrf-pacs',
-      reason: 'No machine-readable SVD and no KiCad symbol; part deferred.',
-    });
-    const doc = buildWarningsDocument('2026-01-01T00:00:00.000Z', collector.all(), {
-      totalVariants: 1, matchedVariants: 0, matchRate: 0,
-    });
-    expect(doc.warningsByVendor.nordic).toBe(1);
-    expect(createWarningsContractGate().evaluate(ctx([], { warningDoc: doc })).errors).toEqual([]);
-  });
-
   it('rejects a warning document with missing attribution', () => {
     const doc = buildWarningsDocument('2026-01-01T00:00:00.000Z', [], {
       totalVariants: 0, matchedVariants: 0, matchRate: 100,
@@ -452,7 +435,7 @@ describe('SAM strict gate contract', () => {
         family: 'SAM',
         package: {
           name: 'TQFP', kind: 'perimeter', pinCount,
-          sides: [Math.ceil(pinCount / 4), 0, Math.floor(pinCount / 4), 0],
+          sides: [pinCount / 4, pinCount / 4, pinCount / 4, pinCount / 4],
         },
         pins: [
           { pos: '1', name: 'PA00', type: 'io', signals: [{ peripheral: 'PORTA', signal: 'PAD0', af: 0 }] },
@@ -505,49 +488,6 @@ describe('SAM strict gate contract', () => {
     const provenance = createSamGates()[2];
     const errors = provenance.evaluate(ctx(samChips(), { sources: [] })).errors;
     expect(errors.some((e) => e.includes('microchip-atdf'))).toBe(true);
-  });
-});
-
-describe('Nordic strict gate contract', () => {
-  const nordicSources: ResolvedSource[] = [
-    ...nordicAdapter.sourceSpecs.map((spec) => ({ ...spec, commit: 'abc1234' })),
-  ];
-
-  function nordicChips(): ChipData[] {
-    const collector = createWarningCollector();
-    return Array.from(
-      generateNordicParts({
-        paths: testPaths(),
-        sources: nordicSources,
-        warnings: collector,
-      }).chips.values(),
-    );
-  }
-
-  it('registers strict Nordic gates and accepts the generated reference part', () => {
-    expect(nordicAdapter.strict).toBe(true);
-    expect(createNordicGates().map((gate) => gate.name)).toEqual([
-      'nordic-reference-parts', 'nordic-shard-values', 'nordic-provenance',
-    ]);
-    const chips = nordicChips();
-    expect(chips.length).toBeGreaterThan(0);
-    const results = createNordicGates().map((gate) =>
-      gate.evaluate(ctx(chips, { sources: nordicSources })),
-    );
-    expect(results.map((result) => result.errors)).toEqual([[], [], []]);
-  });
-
-  it('fails on a missing PSEL label and incomplete provenance', () => {
-    const chip = nordicChips()[0];
-    const stripped = { ...chip, pins: chip.pins.map((pin) => ({ ...pin, signals: [] })) };
-    const reference = createNordicGates()[0];
-    expect(reference.evaluate(ctx([stripped], { sources: nordicSources })).errors.some(
-      (error) => error.includes('PSEL'),
-    )).toBe(true);
-    const provenance = createNordicGates()[2];
-    expect(provenance.evaluate(ctx([chip], { sources: [] })).errors.some(
-      (error) => error.includes('nrf-pacs'),
-    )).toBe(true);
   });
 });
 

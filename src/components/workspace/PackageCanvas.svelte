@@ -601,7 +601,7 @@
   bind:this={stageEl}
   bind:clientWidth={stageWidth}
   bind:clientHeight={stageHeight}
-  class={`canvas-stage relative flex-1 h-full overflow-hidden bg-base-100 bg-dot-grid select-none ${
+  class={`canvas-stage relative flex-1 h-full overflow-hidden bg-base-200 border-x border-base-300 select-none ${
     dragging ? 'cursor-grabbing' : 'cursor-grab'
   }`}
   onpointerdown={handlePointerDown}
@@ -611,64 +611,70 @@
   role="application"
   aria-label={`Interactive ${chip.vendor ?? 'stm32'} package canvas`}
 >
-  <!-- Transformed SVG Stage -->
+  <!-- Always-light drafting surface for the IC package and placement rings -->
   <div
-    bind:this={contentEl}
-    class="absolute top-0 left-0 origin-top-left will-change-transform"
-    style={`transform: translate3d(${panX}px, ${panY}px, 0) scale(${zoom});`}
+    data-theme="fantasy"
+    class="canvas-light-surface absolute inset-0 overflow-hidden bg-base-100 bg-dot-grid text-base-content"
   >
-    {#if chip.package.kind === 'grid'}
-      <GridPackage
-        {chip}
-        {assignments}
-        {labels}
-        {locked}
-        {pinStatus}
-        {zoom}
-        {rotation}
-        muxModel={muxModel}
-        highlightedPins={highlightSet}
-        {remapSourcePos}
-        selectedPinPos={popover?.pin.pos ?? contextMenu?.pin.pos ?? null}
-        onPinClick={handlePinClick}
-        onPinContextMenu={handlePinContextMenu}
-        onPinHover={handlePinHover}
-      />
-    {:else}
-      <PerimeterPackage
-        {chip}
-        {assignments}
-        {labels}
-        {locked}
-        {pinStatus}
-        {zoom}
-        {rotation}
-        muxModel={muxModel}
-        highlightedPins={highlightSet}
-        {remapSourcePos}
-        selectedPinPos={popover?.pin.pos ?? contextMenu?.pin.pos ?? null}
-        onPinClick={handlePinClick}
-        onPinContextMenu={handlePinContextMenu}
-        onPinHover={handlePinHover}
+    <!-- Transformed SVG Stage -->
+    <div
+      bind:this={contentEl}
+      class="absolute top-0 left-0 origin-top-left will-change-transform"
+      style={`transform: translate3d(${panX}px, ${panY}px, 0) scale(${zoom});`}
+    >
+      {#if chip.package.kind === 'grid'}
+        <GridPackage
+          {chip}
+          {assignments}
+          {labels}
+          {locked}
+          {pinStatus}
+          {zoom}
+          {rotation}
+          muxModel={muxModel}
+          highlightedPins={highlightSet}
+          {remapSourcePos}
+          selectedPinPos={popover?.pin.pos ?? contextMenu?.pin.pos ?? null}
+          onPinClick={handlePinClick}
+          onPinContextMenu={handlePinContextMenu}
+          onPinHover={handlePinHover}
+        />
+      {:else}
+        <PerimeterPackage
+          {chip}
+          {assignments}
+          {labels}
+          {locked}
+          {pinStatus}
+          {zoom}
+          {rotation}
+          muxModel={muxModel}
+          highlightedPins={highlightSet}
+          {remapSourcePos}
+          selectedPinPos={popover?.pin.pos ?? contextMenu?.pin.pos ?? null}
+          onPinClick={handlePinClick}
+          onPinContextMenu={handlePinContextMenu}
+          onPinHover={handlePinHover}
+        />
+      {/if}
+    </div>
+
+    <!-- Pin-placement affinity overlay; visible while any bubble is enabled -->
+    {#if overlayVisible}
+      <PlacementOverlay
+        {stageEl}
+        centerX={bodyCenterX}
+        centerY={bodyCenterY}
+        radii={ringRadii}
+        indicators={placementIndicators}
+        selected={placementSelection.selected}
+        packageRotation={rotation}
+        {overlayRotation}
+        onSelect={(name) => placementSelection.select(name)}
+        onAngle={handlePlacementAngle}
       />
     {/if}
   </div>
-
-  <!-- Pin-placement affinity overlay; visible while any bubble is enabled -->
-  {#if overlayVisible}
-    <PlacementOverlay
-      {stageEl}
-      centerX={bodyCenterX}
-      centerY={bodyCenterY}
-      radii={ringRadii}
-      indicators={placementIndicators}
-      selected={placementSelection.selected}
-      packageRotation={rotation}
-      {overlayRotation}
-      onSelect={(name) => placementSelection.select(name)}
-      onAngle={handlePlacementAngle}
-    />
-  {/if}
 
   <!-- Top-centre remap banner -->
   {#if remapSourcePos}
@@ -763,29 +769,29 @@
   </div>
 
   <!-- Bottom-Left Semantic Legend -->
-  <div data-placement-furniture class="card card-border absolute bottom-3 left-3 z-20 flex flex-row flex-wrap items-center justify-start text-left gap-x-3 gap-y-1 px-3 py-1.5 bg-base-100/95 text-[11px] text-base-content/60">
+  <div data-placement-furniture class="card card-border absolute bottom-3 left-3 z-20 flex flex-row flex-wrap items-center justify-start text-left gap-x-3 gap-y-1 px-3 py-1.5 bg-base-100/95 shadow-sm text-[11px] text-base-content/60">
     <span class="inline-flex items-center gap-1.5">
-      <span class="size-2.5 rounded-xs bg-base-300"></span>
+      <span data-theme="fantasy" class="size-2.5 rounded-xs bg-base-300 border border-base-content/25"></span>
       Unused
     </span>
     <span class="inline-flex items-center gap-1.5">
-      <span class="size-2.5 rounded-xs bg-warning"></span>
+      <span data-theme="fantasy" class="size-2.5 rounded-xs bg-warning"></span>
       Power / Reset
     </span>
     <span class="inline-flex items-center gap-1.5">
-      <span class="size-2.5 rounded-xs bg-success"></span>
+      <span data-theme="fantasy" class="size-2.5 rounded-xs bg-success"></span>
       Assigned
     </span>
     <span class="inline-flex items-center gap-1.5">
-      <span class="size-2.5 rounded-xs bg-warning"></span>
+      <span data-theme="fantasy" class="size-2.5 rounded-xs bg-warning"></span>
       Partial
     </span>
     <span class="inline-flex items-center gap-1.5">
-      <span class="size-2.5 rounded-xs bg-error"></span>
+      <span data-theme="fantasy" class="size-2.5 rounded-xs bg-error"></span>
       Conflict
     </span>
     <span class="inline-flex items-center gap-1.5">
-      <span class="size-2.5 rounded-xs bg-info"></span>
+      <span data-theme="fantasy" class="size-2.5 rounded-xs bg-info"></span>
       Remap / Search
     </span>
   </div>

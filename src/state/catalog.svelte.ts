@@ -109,6 +109,12 @@ export function searchCatalogEntries(
   return scored.slice(0, limit).map((s) => s.entry);
 }
 
+/** Detects SPA HTML fallbacks returned with 200 OK when static JSON files are missing. */
+function isHtmlResponse(res: Response): boolean {
+  const contentType = res.headers?.get?.('content-type') ?? '';
+  return contentType.toLowerCase().includes('text/html');
+}
+
 class CatalogStore {
   meta = $state<CatalogMeta | null>(null);
   index = $state<CatalogIndexEntry[]>([]);
@@ -140,6 +146,11 @@ class CatalogStore {
         if (!metaRes.ok || !idxRes.ok) {
           throw new Error(
             `Failed to load catalog (${metaRes.status}/${idxRes.status}). Run "npm run gen-data" to generate static chip data.`,
+          );
+        }
+        if (isHtmlResponse(metaRes) || isHtmlResponse(idxRes)) {
+          throw new Error(
+            'Failed to load catalog (received HTML instead of JSON). Run "npm run gen-data" to generate static chip data.',
           );
         }
         const [metaData, idxData] = (await Promise.all([
@@ -196,6 +207,11 @@ class CatalogStore {
         });
         if (!res.ok) {
           throw new Error(`MCU "${key}" not found in catalog (HTTP ${res.status}).`);
+        }
+        if (isHtmlResponse(res)) {
+          throw new Error(
+            `MCU "${key}" data not found (received HTML instead of JSON). Run "npm run gen-data" to generate static chip data.`,
+          );
         }
         const chip = (await res.json()) as ChipData;
         if (this.chipLoads.get(key) === pending) this.rememberChip(key, chip);

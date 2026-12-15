@@ -1943,29 +1943,29 @@ describe('distance-first scoring, geometry parity, rotation alignment, and displ
     expect(workspaceStore.state.labels['3']).toBe('LED');
   });
 
-  it('supports flexible-mux Nordic PSEL chips and preserves custom labels during matrix placement', () => {
-    const nordicChip: ChipData = {
+  it('supports flexible-mux gpio-matrix chips and preserves custom labels during matrix placement', () => {
+    const flexChip: ChipData = {
       ...matrixChip(false),
-      id: 'NRF52840TEST',
-      vendor: 'nordic',
-      muxModel: 'psel',
+      id: 'ESP32C3TEST',
+      vendor: 'esp32',
+      muxModel: 'gpio-matrix',
     };
-    const geometry = buildPinGeometryMap(nordicChip);
-    const state = createEmptyWorkspace(nordicChip.id);
+    const geometry = buildPinGeometryMap(flexChip);
+    const state = createEmptyWorkspace(flexChip.id);
     state.assignments = {
       '1': { peripheral: 'SPI2', signal: 'SCK', af: null },
     };
-    state.labels = { '1': 'NRF_SCK' };
+    state.labels = { '1': 'SPI_SCK' };
     state.placement = {
       SPI2: { angle: geometry.byPos.get('16')!.angle, ring: 'high', enabled: true },
     };
-    const next = reallocatePlacementOrdered(nordicChip, state, undefined, 'SPI2');
+    const next = reallocatePlacementOrdered(flexChip, state, undefined, 'SPI2');
     const moved = Object.entries(next.assignments).find(
       ([, asgn]) => asgn.peripheral === 'SPI2' && asgn.signal === 'SCK',
     );
     expect(moved).toBeDefined();
     expect(moved![0]).not.toBe('1');
-    expect(next.labels[moved![0]]).toBe('NRF_SCK');
+    expect(next.labels[moved![0]]).toBe('SPI_SCK');
     expect(next.labels['1']).toBeUndefined();
   });
 });

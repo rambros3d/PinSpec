@@ -59,17 +59,17 @@
   }
 
   function entryClass(id: SectionId): string {
-    return `btn btn-ghost btn-sm gap-1 px-1 text-xs whitespace-nowrap sm:px-3 ${
+    return `btn btn-ghost btn-sm gap-1 px-1.5 text-xs whitespace-nowrap md:px-3 ${
       activeSection === id ? 'btn-active font-semibold text-info' : 'text-base-content/70'
     }`;
   }
 </script>
 
 <header
-  class="global-nav-bar relative flex h-8 shrink-0 items-center justify-between gap-1 border-b border-base-300 bg-base-100 px-2 select-none"
+  class="global-nav-bar relative flex h-8 shrink-0 items-center justify-between gap-1 border-b border-base-300 bg-base-100 px-1.5 sm:px-2 select-none"
   aria-label="Global navigation"
 >
-  <nav class="flex min-w-0 items-center gap-1" aria-label="Sections">
+  <nav class="flex flex-1 min-w-0 items-center gap-0.5 sm:gap-1" aria-label="Sections">
     {#each LEFT_ENTRIES as entry (entry.id)}
       {@const Icon = entry.icon}
       <a
@@ -84,23 +84,23 @@
         class={entryClass(entry.id)}
       >
         <Icon class={iconClass(entry.id)} />
-        <span class="hidden sm:inline">{entry.label}</span>
+        <span class="hidden md:inline">{entry.label}</span>
       </a>
     {/each}
   </nav>
 
-  <div class="absolute left-1/2 -translate-x-1/2">
+  <div class="flex shrink-0 items-center justify-center px-1.5">
     <span class="flex shrink-0 items-center gap-1.5" title="PinSpec">
       <img
         src={`${import.meta.env.BASE_URL}radiokit-logo.svg`}
         alt=""
         class="size-5 shrink-0"
       />
-      <span class="font-bold text-foreground">PinSpec</span>
+      <span class="hidden min-[440px]:inline font-bold text-foreground">PinSpec</span>
     </span>
   </div>
 
-  <nav class="flex min-w-0 items-center gap-1" aria-label="Resources">
+  <nav class="flex flex-1 min-w-0 items-center justify-end gap-0.5 sm:gap-1" aria-label="Resources">
     {#if !isWorkspace}
       {#if workspaceTarget}
         <a
@@ -114,7 +114,7 @@
           class={entryClass('workspace')}
         >
           <CircuitBoard class={iconClass('workspace')} />
-          <span class="hidden sm:inline">Workspace</span>
+          <span class="hidden md:inline">Workspace</span>
         </a>
       {:else}
         <button
@@ -125,7 +125,7 @@
           class={`${entryClass('workspace')} cursor-not-allowed opacity-40`}
         >
           <CircuitBoard class={iconClass('workspace')} />
-          <span class="hidden sm:inline">Workspace</span>
+          <span class="hidden md:inline">Workspace</span>
         </button>
       {/if}
     {/if}
@@ -141,7 +141,7 @@
       class={entryClass('about')}
     >
       <Info class={iconClass('about')} />
-      <span class="hidden sm:inline">About</span>
+      <span class="hidden md:inline">About</span>
     </a>
 
     <a

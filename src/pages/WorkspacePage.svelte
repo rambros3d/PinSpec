@@ -1,5 +1,8 @@
 <script lang="ts">
+  import AltArrowDown from '@solar-icons/svelte/bold-duotone/alt-arrow-down';
+  import AltArrowUp from '@solar-icons/svelte/bold-duotone/alt-arrow-up';
   import AlertCircle from '@solar-icons/svelte/bold-duotone/danger-circle';
+  import PanelLeft from '@solar-icons/svelte/bold-duotone/panel-left';
   import PanelRight from '@solar-icons/svelte/bold-duotone/panel-right';
   import X from '@solar-icons/svelte/bold-duotone/close';
   import { onMount } from 'svelte';
@@ -21,6 +24,9 @@
     sharedPayload?: string;
   }
 
+  type DrawerSide = 'none' | 'left' | 'right';
+  type SheetSnap = 'collapsed' | 'half' | 'full';
+
   let { mcuId, sharedPayload }: Props = $props();
 
   const DOCK_TAB_LABELS: Record<DockTab, string> = {
@@ -38,13 +44,97 @@
   let rightWidth = $state(330);
   let rightCollapsed = $state(false);
 
+  /** Transient responsive view state (never persisted in share links or project JSON). */
+  let activeDrawer = $state<DrawerSide>('none');
+  let sheetSnap = $state<SheetSnap>('half');
+  let sheetDragHeightPx = $state<number | null>(null);
+  let workspaceRootEl = $state<HTMLDivElement | null>(null);
+
   let canvasRef = $state<{ fitView: () => void } | null>(null);
   let summaryTab = $state<SummaryTab>(viewPreferences.summaryTab);
 
-  /** Select a portrait dock tab; non-tree tabs drive the shared summary pane. */
+  /** Count errors and warnings for the compact Inspector drawer badge. */
+  const diagnosticCount = $derived.by(() => {
+    const report = workspaceStore.report;
+    if (!report) return 0;
+    return (report.errorCount ?? 0) + (report.warningCount ?? 0);
+  });
+
+  const hasDiagnosticErrors = $derived((workspaceStore.report?.errorCount ?? 0) > 0);
+
+  /** Select a bottom-sheet dock tab; tapping the active tab collapses, tapping any tab while collapsed opens to half. */
   function selectDockTab(tab: DockTab): void {
+    sheetDragHeightPx = null;
+    if (sheetSnap === 'collapsed') {
+      sheetSnap = 'half';
+      workspaceStore.setDockTab(tab);
+      if (tab !== 'peripherals') summaryTab = tab;
+      return;
+    }
+    if (workspaceStore.dockTab === tab) {
+      sheetSnap = 'collapsed';
+      return;
+    }
     workspaceStore.setDockTab(tab);
     if (tab !== 'peripherals') summaryTab = tab;
+  }
+
+  /** Cycle bottom sheet between half/collapsed and full-height expansion. */
+  function toggleSheetExpand(): void {
+    sheetDragHeightPx = null;
+    if (sheetSnap === 'full') {
+      sheetSnap = 'half';
+    } else if (sheetSnap === 'half') {
+      sheetSnap = 'full';
+    } else {
+      sheetSnap = 'half';
+    }
+  }
+
+  /** Pointer drag on the bottom sheet grabber bar with release snapping. */
+  function startSheetDrag(e: PointerEvent): void {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const rootHeight = workspaceRootEl?.clientHeight ?? window.innerHeight;
+    const startY = e.clientY;
+    const initialHeight =
+      sheetDragHeightPx ??
+      (sheetSnap === 'collapsed' ? 0 : sheetSnap === 'full' ? rootHeight * 0.76 : rootHeight * 0.44);
+    const maxHeight = Math.max(220, Math.round(rootHeight * 0.84));
+    let currentHeight = initialHeight;
+
+    const onMove = (ev: PointerEvent) => {
+      const dy = startY - ev.clientY;
+      currentHeight = Math.max(0, Math.min(maxHeight, Math.round(initialHeight + dy)));
+      sheetDragHeightPx = currentHeight;
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      const ratio = rootHeight > 0 ? currentHeight / rootHeight : 0.44;
+      sheetDragHeightPx = null;
+      if (ratio < 0.16) {
+        sheetSnap = 'collapsed';
+      } else if (ratio > 0.6) {
+        sheetSnap = 'full';
+      } else {
+        sheetSnap = 'half';
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }
+
+  function toggleDrawer(side: 'left' | 'right'): void {
+    activeDrawer = activeDrawer === side ? 'none' : side;
+  }
+
+  function closeDrawer(): void {
+    activeDrawer = 'none';
   }
 
   /**
@@ -73,6 +163,7 @@
     const key = sharedPayload ? `s:${sharedPayload}` : `m:${mcuId ?? ''}`;
     if (!key || key === lastLoadedKey) return;
     lastLoadedKey = key;
+    activeDrawer = 'none';
 
     catalogStore.ensureLoaded();
     if (sharedPayload) {
@@ -89,6 +180,14 @@
       set.add(pos);
     }
     return Array.from(set);
+  });
+
+  const rootInlineStyle = $derived.by(() => {
+    const parts = [`--left-pane-width: ${leftWidth}px`, `--right-pane-width: ${rightWidth}px`];
+    if (sheetDragHeightPx !== null) {
+      parts.push(`--sheet-height: ${sheetDragHeightPx}px`);
+    }
+    return parts.join('; ');
   });
 
   function startResize(side: 'left' | 'right', e: PointerEvent): void {
@@ -133,6 +232,12 @@
       // Inline editors own Escape; global shortcuts never fire while typing.
       if (e.key === 'Escape' && inInput) return;
 
+      if (e.key === 'Escape' && activeDrawer !== 'none') {
+        e.preventDefault();
+        activeDrawer = 'none';
+        return;
+      }
+
       if ((e.ctrlKey || e.metaKey) && !inInput && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         topBarUI.focusSearch?.();
@@ -163,9 +268,13 @@
 </script>
 
 <div
+  bind:this={workspaceRootEl}
   class="workspace-root h-full w-full overflow-hidden overscroll-none bg-base-200 text-foreground"
   data-dock-tab={workspaceStore.dockTab}
-  style={`--left-pane-width: ${leftWidth}px; --right-pane-width: ${rightWidth}px;`}
+  data-right-collapsed={rightCollapsed}
+  data-drawer={activeDrawer}
+  data-sheet-snap={sheetSnap}
+  style={rootInlineStyle}
 >
   <!-- Dismissible Error Banner (e.g. malformed #/s/... link) -->
   {#if workspaceStore.bannerError}
@@ -193,7 +302,7 @@
     </div>
   {/if}
 
-  <!-- Three-Pane Workspace Body -->
+  <!-- Three-Pane / Slide-Over / Bottom-Sheet Workspace Body -->
   {#if workspaceStore.loading}
     <div class="workspace-canvas flex items-center justify-center">
       <div class="text-center space-y-2">
@@ -230,8 +339,29 @@
       </div>
     </div>
   {:else}
+      <!-- Slide-over drawer backdrop (Tier 2: 700px - 1199px) -->
+      <button
+        type="button"
+        class="workspace-drawer-backdrop"
+        onclick={closeDrawer}
+        aria-label="Close open panel"
+        tabindex={activeDrawer === 'none' ? -1 : 0}
+      ></button>
+
       <!-- Left Pane: Combined peripheral tree and detail sidebar -->
-        <div class="workspace-peripherals h-full">
+      <div class="workspace-peripherals h-full">
+        <div class="workspace-drawer-header shrink-0 items-center justify-between gap-2 border-b border-base-300 bg-base-100 px-3 py-1.5">
+          <span class="text-xs font-semibold uppercase tracking-wide text-base-content/70">Peripherals</span>
+          <button
+            type="button"
+            onclick={closeDrawer}
+            aria-label="Close peripherals panel"
+            class="btn btn-ghost btn-xs btn-square min-h-8 min-w-8"
+          >
+            <X class="size-3.5" />
+          </button>
+        </div>
+        <div class="flex-1 min-h-0 overflow-hidden">
           <CombinedSidebar
             chip={workspaceStore.chip}
             assignments={workspaceStore.state.assignments}
@@ -245,27 +375,74 @@
             onFocusPin={(pos) => workspaceStore.focusPin(pos)}
           />
         </div>
-        <!-- Left Drag Resizer (landscape only) -->
-        <div
-          class="workspace-resizer-left w-1 cursor-col-resize hover:bg-primary/60 transition-colors"
-          onpointerdown={(e) => startResize('left', e)}
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize peripherals pane"
-        ></div>
+      </div>
+
+      <!-- Left Drag Resizer (wide desktop only) -->
+      <div
+        class="workspace-resizer-left w-1 cursor-col-resize hover:bg-primary/60 transition-colors"
+        onpointerdown={(e) => startResize('left', e)}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize peripherals pane"
+      ></div>
 
       <!-- Center Pane: Interactive Package Canvas -->
       <div class="workspace-canvas h-full">
-        <!-- Drawer Collapse Toggle -->
+        <!-- Wide Desktop Summary Collapse Toggle -->
         <button
           type="button"
           onclick={toggleRightDrawer}
           title={rightCollapsed ? 'Show Summary Drawer' : 'Hide Summary Drawer'}
+          aria-label={rightCollapsed ? 'Show Summary Drawer' : 'Hide Summary Drawer'}
           data-placement-furniture
-          class="btn btn-ghost btn-sm btn-square workspace-landscape-only hidden lg:flex absolute bottom-3 right-3 z-20 shadow-xs"
+          data-theme="fantasy"
+          class="btn btn-sm btn-square workspace-landscape-only hidden lg:flex absolute bottom-3 right-3 z-20 bg-base-100/95 border border-base-300 text-foreground hover:bg-base-200 shadow-xs"
         >
           <PanelRight class="size-3.5" />
         </button>
+
+        <!-- Tier 2 (700px - 1199px) Slide-Over Drawer Triggers -->
+        <div
+          data-placement-furniture
+          data-theme="fantasy"
+          class="workspace-drawer-triggers absolute bottom-3 right-3 z-20 items-center gap-1.5"
+        >
+          <button
+            type="button"
+            onclick={() => toggleDrawer('left')}
+            aria-expanded={activeDrawer === 'left'}
+            class={`btn btn-sm min-h-10 gap-1.5 text-xs font-medium shadow-xs ${
+              activeDrawer === 'left'
+                ? 'btn-primary'
+                : 'bg-base-100/95 border border-base-300 text-foreground hover:bg-base-200'
+            }`}
+          >
+            <PanelLeft class="size-3.5 shrink-0" />
+            <span>Peripherals</span>
+          </button>
+          <button
+            type="button"
+            onclick={() => toggleDrawer('right')}
+            aria-expanded={activeDrawer === 'right'}
+            class={`btn btn-sm min-h-10 gap-1.5 text-xs font-medium shadow-xs ${
+              activeDrawer === 'right'
+                ? 'btn-primary'
+                : 'bg-base-100/95 border border-base-300 text-foreground hover:bg-base-200'
+            }`}
+          >
+            <PanelRight class="size-3.5 shrink-0" />
+            <span>Inspector</span>
+            {#if diagnosticCount > 0}
+              <span
+                class={`badge badge-xs font-mono-tabular ${
+                  hasDiagnosticErrors ? 'badge-error' : 'badge-warning'
+                }`}
+              >
+                {diagnosticCount}
+              </span>
+            {/if}
+          </button>
+        </div>
 
         <PackageCanvas
           bind:this={canvasRef}
@@ -290,17 +467,29 @@
         />
       </div>
 
-      <!-- Right Pane: Summary Drawer -->
-      {#if !rightCollapsed}
-        <!-- Right Drag Resizer (landscape only) -->
-        <div
-          class="workspace-resizer-right w-1 cursor-col-resize hover:bg-primary/60 transition-colors"
-          onpointerdown={(e) => startResize('right', e)}
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize summary pane"
-        ></div>
-        <div class="workspace-summary h-full">
+      <!-- Right Drag Resizer (wide desktop only) -->
+      <div
+        class="workspace-resizer-right w-1 cursor-col-resize hover:bg-primary/60 transition-colors"
+        onpointerdown={(e) => startResize('right', e)}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize summary pane"
+      ></div>
+
+      <!-- Right Pane: Summary Drawer (always mounted; hidden via CSS when collapsed on wide screens) -->
+      <div class="workspace-summary h-full">
+        <div class="workspace-drawer-header shrink-0 items-center justify-between gap-2 border-b border-base-300 bg-base-100 px-3 py-1.5">
+          <span class="text-xs font-semibold uppercase tracking-wide text-base-content/70">Inspector</span>
+          <button
+            type="button"
+            onclick={closeDrawer}
+            aria-label="Close inspector panel"
+            class="btn btn-ghost btn-xs btn-square min-h-8 min-w-8"
+          >
+            <X class="size-3.5" />
+          </button>
+        </div>
+        <div class="flex-1 min-h-0 overflow-hidden flex flex-col">
           <SummaryDrawer
             chip={workspaceStore.chip}
             assignments={workspaceStore.state.assignments}
@@ -319,9 +508,38 @@
             onSetPioAssignment={(pos, binding) => workspaceStore.setPioAssignment(pos, binding)}
           />
         </div>
-      {/if}
+      </div>
 
-      <!-- Portrait dock tab strip; the panes above occupy the dock area. -->
+      <!-- Narrow bottom-sheet drag handle and expand/collapse toggle (< 700px) -->
+      <div
+        class="workspace-dock-handle shrink-0 items-center justify-between gap-2 border-t border-base-300 bg-base-100 px-3 py-1 select-none"
+      >
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize panel height"
+          onpointerdown={startSheetDrag}
+          class="flex-1 flex items-center justify-center min-h-8 cursor-row-resize"
+        >
+          <span class="h-1 w-10 rounded-full bg-base-content/25"></span>
+        </div>
+        <button
+          type="button"
+          onclick={toggleSheetExpand}
+          aria-label={sheetSnap === 'full' ? 'Restore split height' : 'Expand panel to full height'}
+          class="btn btn-ghost btn-xs min-h-8 gap-1 text-[11px] font-medium text-base-content/70 shrink-0"
+        >
+          {#if sheetSnap === 'full'}
+            <AltArrowDown class="size-3.5" />
+            <span>Split</span>
+          {:else}
+            <AltArrowUp class="size-3.5" />
+            <span>Expand</span>
+          {/if}
+        </button>
+      </div>
+
+      <!-- Narrow dock tab strip; the panes above occupy the dock area. -->
       <div
         role="tablist"
         class="dock workspace-dock-tabs shrink-0 items-center gap-1 border-b border-base-300 bg-base-200 px-2 py-1 text-xs"
@@ -332,9 +550,11 @@
             type="button"
             role="tab"
             onclick={() => selectDockTab(tab)}
-            aria-selected={workspaceStore.dockTab === tab}
+            aria-selected={sheetSnap !== 'collapsed' && workspaceStore.dockTab === tab}
             class={`btn btn-sm min-h-11 whitespace-nowrap shrink-0 ${
-              workspaceStore.dockTab === tab ? 'dock-active btn-primary' : 'btn-ghost'
+              sheetSnap !== 'collapsed' && workspaceStore.dockTab === tab
+                ? 'dock-active btn-primary'
+                : 'btn-ghost'
             }`}
           >
             {DOCK_TAB_LABELS[tab]}

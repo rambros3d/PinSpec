@@ -34,7 +34,7 @@ describe('canvas pan gesture ownership', () => {
       'onclick={fitView}',
       'onclick={onRotate}',
       'aria-label="Clear search"',
-      'card card-border absolute top-14 left-3 z-20',
+      'card card-border absolute top-3 left-3 z-20',
       'onclick={onCancelRemap}',
       'absolute top-28 left-1/2 -translate-x-1/2',
       'max-w-[calc(100%-1.5rem)]',
@@ -58,7 +58,8 @@ describe('summary drawer collapse control', () => {
   const page = read('src/pages/WorkspacePage.svelte');
 
   it('is not overlapped by the canvas find HUD', () => {
-    expect(page).toContain('absolute bottom-3 right-3 z-20 shadow-xs');
+    expect(page).toContain('absolute bottom-3 right-3 z-20');
+    expect(page).toContain('shadow-xs');
     expect(page).not.toContain('absolute top-14 right-3 z-20 shadow-xs');
     expect(page).toContain('onclick={toggleRightDrawer}');
   });
@@ -80,7 +81,7 @@ describe('workspace title icon and thin navigation start', () => {
   it('shows the PinSpec brand on non-workspace routes', () => {
     expect(nav).toContain('radiokit-logo.svg');
     expect(nav).toContain('>PinSpec<');
-    expect(nav).toContain('<nav class="flex min-w-0 items-center gap-1" aria-label="Sections">');
+    expect(nav).toContain('aria-label="Sections"');
     expect(nav).toContain('aria-label="Resources"');
     expect(nav).not.toContain('Recent projects');
     expect(nav).not.toContain('shellPreferences');
@@ -113,7 +114,10 @@ describe('two-word generator independence', () => {
 describe('workspace error banner navigation', () => {
   it('routes the Browse Catalog action to the catalog, not home', () => {
     const page = read('src/pages/WorkspacePage.svelte');
-    const banner = page.slice(page.indexOf('workspace-banner'), page.indexOf('<!-- Three-Pane Workspace Body -->'));
+    const banner = page.slice(
+      page.indexOf('workspace-banner'),
+      page.indexOf('<!-- Three-Pane / Slide-Over / Bottom-Sheet Workspace Body -->'),
+    );
     expect(banner).toContain('Browse Catalog');
     expect(banner).toContain('router.navigateCatalog()');
     expect(banner).not.toContain('router.navigateHome()');

@@ -1,5 +1,6 @@
 <script lang="ts">
   import AltArrowDown from '@solar-icons/svelte/bold-duotone/alt-arrow-down';
+  import AltArrowRight from '@solar-icons/svelte/bold-duotone/alt-arrow-right';
   import AltArrowUp from '@solar-icons/svelte/bold-duotone/alt-arrow-up';
   import Cpu from '@solar-icons/svelte/bold-duotone/cpu';
   import Search from '@solar-icons/svelte/bold-duotone/magnifier';
@@ -83,7 +84,7 @@
 </script>
 
 <div class="shell-route flex flex-col bg-base-200 text-foreground">
-  <main class="max-w-7xl w-full mx-auto px-6 py-8 space-y-6 flex-1">
+  <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8 space-y-4 sm:space-y-6 flex-1">
     <p class="text-[11px] text-base-content/60 font-mono-tabular">
       {#if catalogStore.meta}
         {catalogStore.index.length.toLocaleString()} parts indexed
@@ -91,7 +92,7 @@
         Loading generated catalog
       {/if}
     </p>
-    <section class="card card-border bg-base-100 p-5 space-y-4">
+    <section class="card card-border bg-base-100 p-3.5 sm:p-5 space-y-3 sm:space-y-4">
       <div class="flex items-center gap-2.5">
         <Search class="size-4 text-base-content/40 shrink-0" />
         <input
@@ -117,7 +118,7 @@
             {tab.label} <span class="font-mono-tabular opacity-75">({tab.count})</span>
           </button>
         {/each}
-        <span class="text-base-content/60 mx-0.5">|</span>
+        <span class="hidden sm:inline text-base-content/60 mx-0.5">|</span>
         <label class="inline-flex items-center gap-1 text-base-content/60">
           Family
           <select bind:value={filters.family} class="select select-sm" aria-label="Filter by family">
@@ -155,7 +156,78 @@
       <p class="py-10 text-center text-xs text-base-content/60">No parts matched the current filters.</p>
     {:else}
       <section class="card card-border bg-base-100 overflow-hidden">
-        <div class="overflow-x-auto">
+        <!-- Compact card-list for narrow screens (< md) -->
+        <div class="md:hidden">
+          <div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-base-300 bg-base-200 text-xs">
+            <span class="font-mono-tabular text-base-content/60">
+              {sortedResults.length} shown
+            </span>
+            <div class="flex items-center gap-1.5">
+              <label class="inline-flex items-center gap-1 text-base-content/60">
+                <span>Sort</span>
+                <select
+                  bind:value={sortBy}
+                  class="select select-xs"
+                  aria-label="Sort catalog results"
+                >
+                  {#each SORT_COLUMNS as col (col.field)}
+                    <option value={col.field}>{col.label}</option>
+                  {/each}
+                </select>
+              </label>
+              <button
+                type="button"
+                onclick={() => (sortDir = sortDir === 'asc' ? 'desc' : 'asc')}
+                aria-label={sortDir === 'asc' ? 'Sort descending' : 'Sort ascending'}
+                title={sortDir === 'asc' ? 'Ascending' : 'Descending'}
+                class="btn btn-ghost btn-xs btn-square min-h-8 min-w-8"
+              >
+                {#if sortDir === 'asc'}
+                  <AltArrowUp class="size-3.5" />
+                {:else}
+                  <AltArrowDown class="size-3.5" />
+                {/if}
+              </button>
+            </div>
+          </div>
+          <div class="divide-y divide-base-300">
+            {#each sortedResults as entry (entry.id)}
+              <a
+                href={`#/mcu/${encodeURIComponent(entry.id)}`}
+                aria-label={`Open ${entry.id}`}
+                class="flex items-center gap-3 px-3 py-3 min-h-[68px] hover:bg-base-200/70 transition-colors"
+              >
+                <div class="shrink-0">
+                  <CatalogIcThumbnail
+                    partId={entry.id}
+                    geometry={thumbnailGeometryFromIndex(entry)}
+                    size={44}
+                  />
+                </div>
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="font-mono text-sm font-semibold text-foreground truncate">
+                      {entry.id}
+                    </span>
+                    {#if entry.module}
+                      <span class="badge badge-xs badge-outline font-mono text-[9px] uppercase shrink-0">MODULE</span>
+                    {/if}
+                  </div>
+                  <div class="text-xs font-mono text-base-content/70 truncate">
+                    {entry.vendor} · {entry.family} · {entry.package}
+                  </div>
+                  <div class="text-[11px] font-mono-tabular text-base-content/60 truncate">
+                    {entry.pinCount} pins · {entry.flashKb ?? '—'} KB flash · {entry.ramKb ?? '—'} KB RAM
+                  </div>
+                </div>
+                <AltArrowRight class="size-4 text-base-content/40 shrink-0" aria-hidden="true" />
+              </a>
+            {/each}
+          </div>
+        </div>
+
+        <!-- Full engineering table for medium and wide screens (md+) -->
+        <div class="hidden md:block overflow-x-auto">
           <table class="table table-sm w-full text-left text-xs">
             <thead class="bg-base-200 text-[11px] text-base-content/60 uppercase tracking-wide">
               <tr>

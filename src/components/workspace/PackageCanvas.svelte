@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Info from '@solar-icons/svelte/bold-duotone/info-circle';
   import Maximize2 from '@solar-icons/svelte/bold-duotone/maximize-square';
   import Minus from '@solar-icons/svelte/bold-duotone/minus';
   import Plus from '@solar-icons/svelte/bold-duotone/add';
@@ -95,6 +96,14 @@
   let searchInputRef = $state<HTMLInputElement | null>(null);
   let stageWidth = $state(0);
   let stageHeight = $state(0);
+
+  /** Transient HUD collapse toggles for narrow or square canvases (< 640px). */
+  const isCompactCanvas = $derived(stageWidth > 0 && stageWidth < 640);
+  let findExpanded = $state(false);
+  let legendExpanded = $state(false);
+  const showFindInput = $derived(
+    !isCompactCanvas || findExpanded || workspaceStore.globalSearch.length > 0,
+  );
 
   let zoom = $state(1);
   let panX = $state(0);
@@ -503,10 +512,13 @@
   });
 
   onMount(() => {
-    /** Ctrl+F in a workspace focuses the canvas input and selects its query. */
+    /** Ctrl+F in a workspace expands and focuses the canvas search input. */
     topBarUI.focusSearch = () => {
-      searchInputRef?.focus();
-      searchInputRef?.select();
+      findExpanded = true;
+      void tick().then(() => {
+        searchInputRef?.focus();
+        searchInputRef?.select();
+      });
     };
     fitView();
     measureBodyFromDom();
@@ -694,22 +706,24 @@
   {/if}
 
   <!-- Top-Right Canvas HUD Controls -->
-  <div data-placement-furniture class="card card-border absolute top-3 right-3 z-20 flex flex-row items-center gap-1 p-1 bg-base-100/95 shadow-sm text-xs">
+  <div data-placement-furniture class="card card-border absolute top-3 right-3 z-20 flex flex-row items-center gap-0.5 sm:gap-1 p-1 bg-base-100/95 shadow-sm text-xs">
     <button
       type="button"
       onclick={() => zoomBy(1 / 1.2)}
       title="Zoom Out"
+      aria-label="Zoom Out"
       class="btn btn-ghost btn-sm btn-square"
     >
       <Minus class="size-3.5" />
     </button>
-    <span class="px-1.5 font-mono-tabular text-base-content/60 min-w-[44px] text-center">
+    <span class="hidden min-[420px]:inline px-1.5 font-mono-tabular text-base-content/60 min-w-[44px] text-center">
       {Math.round(zoom * 100)}%
     </span>
     <button
       type="button"
       onclick={() => zoomBy(1.2)}
       title="Zoom In"
+      aria-label="Zoom In"
       class="btn btn-ghost btn-sm btn-square"
     >
       <Plus class="size-3.5" />
@@ -719,6 +733,7 @@
       type="button"
       onclick={fitView}
       title="Fit View (0)"
+      aria-label="Fit View"
       class="btn btn-ghost btn-sm btn-square"
     >
       <Maximize2 class="size-3.5" />
@@ -735,65 +750,122 @@
     </button>
   </div>
 
-  <!-- Pin and signal find; owned by the canvas so Ctrl+F selects its query. -->
-  <div data-placement-furniture class="card card-border absolute top-14 left-3 z-20 flex flex-row items-center gap-1 p-1 bg-base-100/95 shadow-sm text-xs">
-    <div class="min-w-[9rem] max-w-xs relative flex flex-row items-center">
-      <Search class="size-3.5 text-base-content/40 absolute left-2.5 pointer-events-none" />
-      <input
-        bind:this={searchInputRef}
-        value={workspaceStore.globalSearch}
-        oninput={(e) => (workspaceStore.globalSearch = (e.currentTarget as HTMLInputElement).value)}
-        type="text"
-        placeholder="Find pin or signal..."
-        aria-label="Find pin or signal"
-        aria-keyshortcuts="Control+F Meta+F"
-        class="input input-xs w-full pl-8 pr-14 font-mono"
-      />
-      {#if workspaceStore.globalSearch}
-        <div class="absolute right-2 flex items-center gap-1">
-          <span class="font-mono-tabular text-[10px] text-info">
-            {workspaceStore.searchMatchingPins.length}
-          </span>
+  <!-- Pin and signal find; collapses to a compact trigger on narrow canvases (< 640px). -->
+  <div data-placement-furniture class="card card-border absolute top-3 left-3 z-20 flex flex-row items-center gap-1 p-1 bg-base-100/95 shadow-sm text-xs">
+    {#if showFindInput}
+      <div class="w-[min(14rem,calc(100vw-11rem))] sm:w-auto sm:min-w-[11rem] max-w-xs relative flex flex-row items-center">
+        <Search class="size-3.5 text-base-content/40 absolute left-2.5 pointer-events-none" />
+        <input
+          bind:this={searchInputRef}
+          value={workspaceStore.globalSearch}
+          oninput={(e) => (workspaceStore.globalSearch = (e.currentTarget as HTMLInputElement).value)}
+          onkeydown={(e) => {
+            if (e.key === 'Escape' && isCompactCanvas && !workspaceStore.globalSearch) {
+              e.preventDefault();
+              findExpanded = false;
+            }
+          }}
+          type="text"
+          placeholder="Find pin or signal..."
+          aria-label="Find pin or signal"
+          aria-keyshortcuts="Control+F Meta+F"
+          class="input input-xs w-full pl-8 pr-14 font-mono"
+        />
+        {#if workspaceStore.globalSearch}
+          <div class="absolute right-2 flex items-center gap-1">
+            <span class="font-mono-tabular text-[10px] text-info">
+              {workspaceStore.searchMatchingPins.length}
+            </span>
+            <button
+              type="button"
+              onclick={() => (workspaceStore.globalSearch = '')}
+              class="btn btn-ghost btn-xs btn-square"
+              title="Clear search"
+              aria-label="Clear search"
+            >
+              <X class="size-3" />
+            </button>
+          </div>
+        {:else if isCompactCanvas}
           <button
             type="button"
-            onclick={() => (workspaceStore.globalSearch = '')}
-            class="btn btn-ghost btn-xs btn-square"
-            title="Clear search"
-            aria-label="Clear search"
+            onclick={() => (findExpanded = false)}
+            class="btn btn-ghost btn-xs btn-square absolute right-1"
+            title="Collapse search"
+            aria-label="Collapse search"
           >
             <X class="size-3" />
           </button>
-        </div>
-      {/if}
-    </div>
+        {/if}
+      </div>
+    {:else}
+      <button
+        type="button"
+        onclick={() => {
+          findExpanded = true;
+          void tick().then(() => searchInputRef?.focus());
+        }}
+        title="Find pin or signal (Ctrl+F)"
+        aria-label="Find pin or signal"
+        aria-expanded={false}
+        class="btn btn-ghost btn-sm btn-square"
+      >
+        <Search class="size-3.5" />
+      </button>
+    {/if}
   </div>
 
-  <!-- Bottom-Left Semantic Legend -->
-  <div data-placement-furniture class="card card-border absolute bottom-3 left-3 z-20 flex flex-row flex-wrap items-center justify-start text-left gap-x-3 gap-y-1 px-3 py-1.5 bg-base-100/95 shadow-sm text-[11px] text-base-content/60">
-    <span class="inline-flex items-center gap-1.5">
-      <span data-theme="fantasy" class="size-2.5 rounded-xs bg-base-300 border border-base-content/25"></span>
-      Unused
-    </span>
-    <span class="inline-flex items-center gap-1.5">
-      <span data-theme="fantasy" class="size-2.5 rounded-xs bg-warning"></span>
-      Power / Reset
-    </span>
-    <span class="inline-flex items-center gap-1.5">
-      <span data-theme="fantasy" class="size-2.5 rounded-xs bg-success"></span>
-      Assigned
-    </span>
-    <span class="inline-flex items-center gap-1.5">
-      <span data-theme="fantasy" class="size-2.5 rounded-xs bg-warning"></span>
-      Partial
-    </span>
-    <span class="inline-flex items-center gap-1.5">
-      <span data-theme="fantasy" class="size-2.5 rounded-xs bg-error"></span>
-      Conflict
-    </span>
-    <span class="inline-flex items-center gap-1.5">
-      <span data-theme="fantasy" class="size-2.5 rounded-xs bg-info"></span>
-      Remap / Search
-    </span>
+  <!-- Bottom-Left Semantic Legend; collapses to a toggle on narrow canvases (< 640px). -->
+  <div data-placement-furniture class="card card-border absolute bottom-3 left-3 z-20 bg-base-100/95 shadow-sm text-[11px] text-base-content/60 max-w-[calc(100%-1.5rem)]">
+    {#if isCompactCanvas && !legendExpanded}
+      <button
+        type="button"
+        onclick={() => (legendExpanded = true)}
+        aria-expanded={false}
+        aria-label="Show pin color legend"
+        class="btn btn-ghost btn-xs min-h-8 gap-1 px-2 text-[11px] font-medium text-base-content/70"
+      >
+        <Info class="size-3.5 shrink-0" />
+        <span>Legend</span>
+      </button>
+    {:else}
+      <div class="flex flex-row flex-wrap items-center justify-start text-left gap-x-3 gap-y-1 px-3 py-1.5">
+        <span class="inline-flex items-center gap-1.5">
+          <span data-theme="fantasy" class="size-2.5 rounded-xs bg-base-300 border border-base-content/25"></span>
+          Unused
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span data-theme="fantasy" class="size-2.5 rounded-xs bg-warning"></span>
+          Power / Reset
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span data-theme="fantasy" class="size-2.5 rounded-xs bg-success"></span>
+          Assigned
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span data-theme="fantasy" class="size-2.5 rounded-xs bg-warning"></span>
+          Partial
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span data-theme="fantasy" class="size-2.5 rounded-xs bg-error"></span>
+          Conflict
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span data-theme="fantasy" class="size-2.5 rounded-xs bg-info"></span>
+          Remap / Search
+        </span>
+        {#if isCompactCanvas}
+          <button
+            type="button"
+            onclick={() => (legendExpanded = false)}
+            aria-label="Hide pin color legend"
+            class="btn btn-ghost btn-xs btn-square ml-auto"
+          >
+            <X class="size-3" />
+          </button>
+        {/if}
+      </div>
+    {/if}
   </div>
 
   <!-- Hover Floating AF Table Tooltip -->

@@ -92,13 +92,13 @@ describe('start screen layout', () => {
 });
 
 describe('start screen vendor copy', () => {
-  it('names all six vendors and avoids claim badges', () => {
+  it('names all five vendors and avoids claim badges', () => {
     expect(page).toContain('STM32');
     expect(page).toContain('CH32');
     expect(page).toContain('RP');
     expect(page).toContain('ESP32');
     expect(page).toContain('Microchip SAM');
-    expect(page).toContain('Nordic');
+    expect(page).not.toContain('Nordic');
     expect(page).not.toContain('Static / no backend');
     expect(page).not.toContain('Open datasets');
     expect(page).not.toContain('offline-ready');

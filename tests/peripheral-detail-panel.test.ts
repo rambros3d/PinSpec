@@ -18,7 +18,8 @@ describe('combined sidebar configuration surface', () => {
     expect(sidebar).toContain('160');
     expect(sidebar).toContain('120');
     expect(sidebar).toContain('240');
-    expect(sidebar).toContain('min-w-[260px]');
+    expect(sidebar).toContain('data-drill-view={drillView}');
+    expect(sidebar).toContain('combined-drill-back');
     for (const callback of ['onModeChange', 'onRemapChange', 'onToggleSignal', 'onFocusPin']) {
       expect(sidebar, callback).toContain(callback);
     }

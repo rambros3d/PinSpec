@@ -148,16 +148,16 @@ describe('toast placement and dismissal', () => {
     workspaceStore.dismissToast();
   });
 
-  it('places the toast above the portrait dock inside the existing media query', () => {
+  it('places the toast above the narrow bottom sheet inside the narrow media query', () => {
     const page = readSource('src/pages/WorkspacePage.svelte');
     expect(page).toContain('workspace-toast');
     expect(page).toContain('workspaceStore.dismissToast()');
     expect(page).toContain('Dismiss notification');
     const css = readSource('src/app.css');
-    expect(css.match(/@media \(orientation: portrait\)/g)?.length).toBe(1);
-    expect(css.match(/grid-template-areas:/g)?.length).toBe(2);
-    expect(css).toContain('43dvh');
-    expect(css).toContain('bottom: calc(43dvh + 0.75rem)');
+    expect(css).toContain('@media (max-width: 699px)');
+    expect(css.match(/grid-template-areas:/g)?.length).toBe(3);
+    expect(css).toContain('--sheet-height: 44dvh');
+    expect(css).toContain('var(--sheet-height, 44dvh)');
     expect(readSource('src/state/workspace.svelte.ts')).toContain('}, 3200);');
   });
 
@@ -423,7 +423,7 @@ describe('portrait dock and toolbar affordance', () => {
     const page = readSource('src/pages/WorkspacePage.svelte');
     expect(page).toContain('role="tablist"');
     expect(page).toContain('role="tab"');
-    expect(page).toContain('aria-selected={workspaceStore.dockTab === tab}');
+    expect(page).toContain("aria-selected={sheetSnap !== 'collapsed' && workspaceStore.dockTab === tab}");
     expect(page).toContain('min-h-11');
     expect(page.match(/data-dock-tab=/g)?.length).toBe(1);
     for (const label of ['Peripherals', 'Pins', 'Diagnostics', 'DMA', 'PIO', 'Placement', 'Audit']) {
@@ -445,7 +445,8 @@ describe('portrait dock and toolbar affordance', () => {
       'global-top-bar h-12 shrink-0',
       'overflow-x-auto',
       'min-w-0',
-      'truncate max-w-[11rem]',
+      'truncate max-w-[9.5rem]',
+      'aria-label="More workspace actions"',
       'shouldShowScrollAffordance',
       'onscroll={updateScrollHint}',
     ]) {

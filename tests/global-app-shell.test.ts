@@ -53,7 +53,9 @@ describe('thin global navigation bar', () => {
     expect(nav).toContain('radiokit-logo.svg');
     expect(nav).toContain('>PinSpec<');
     expect(nav).not.toContain('routeTitle');
-    expect(nav.indexOf('absolute left-1/2')).toBeLessThan(nav.indexOf('{#if !isWorkspace}'));
+    expect(nav.indexOf('flex shrink-0 items-center justify-center')).toBeLessThan(
+      nav.indexOf('{#if !isWorkspace}'),
+    );
     for (const file of [
       'src/pages/LandingPage.svelte',
       'src/pages/CatalogPage.svelte',
@@ -70,7 +72,8 @@ describe('thin global navigation bar', () => {
   it('orders the sections, centered workspace, and resources', () => {
     expect(nav.indexOf("id: 'home'")).toBeLessThan(nav.indexOf("id: 'projects'"));
     expect(nav.indexOf("id: 'projects'")).toBeLessThan(nav.indexOf("id: 'catalog'"));
-    expect(nav).toContain('absolute left-1/2 -translate-x-1/2');
+    expect(nav).toContain('flex shrink-0 items-center justify-center');
+    expect(nav).not.toContain('absolute left-1/2 -translate-x-1/2');
     expect(nav).toContain('aria-label="Resources"');
     expect(nav).toContain('aria-label="Workspace"');
     expect(nav).toContain('aria-label="About"');
@@ -86,7 +89,7 @@ describe('thin global navigation bar', () => {
     expect(github).toBeGreaterThan(about);
     expect(hotkeys).toBeGreaterThan(github);
     expect(theme).toBeGreaterThan(hotkeys);
-    expect(nav.match(/class="hidden sm:inline"/g)?.length).toBe(4);
+    expect(nav.match(/class="hidden md:inline"/g)?.length).toBe(4);
     expect(nav).not.toContain('overflow-x-auto');
     expect(nav).toContain('justify-between gap-1');
     expect(nav).toContain('min-w-0');
@@ -97,7 +100,7 @@ describe('thin global navigation bar', () => {
     expect(nav).toContain("if (view === 'workspace' || view === 'shared') return 'workspace'");
     expect(nav.match(/aria-current=\{activeSection === entry\.id \? 'page' : undefined\}/g)?.length).toBe(1);
     expect(nav).toContain('{#if !isWorkspace}');
-    expect(nav).toContain('absolute left-1/2 -translate-x-1/2');
+    expect(nav).toContain('flex shrink-0 items-center justify-center');
     expect(nav).toContain("aria-current={activeSection === 'about' ? 'page' : undefined}");
     expect(nav).toContain('router.navigateHome()');
     expect(nav).toContain('router.navigateCatalog()');
@@ -333,7 +336,7 @@ describe('shell icon provenance and tokens', () => {
       nav.match(/function entryClass\(id: SectionId\): string \{[\s\S]*?\n  \}/)?.[0] ?? '';
     expect(entryClassFn).toContain('text-base-content/70');
     expect(entryClassFn).not.toContain('text-accent');
-    expect(nav).toContain('class="hidden sm:inline">{entry.label}</span>');
+    expect(nav).toContain('class="hidden md:inline">{entry.label}</span>');
     expect(nav).not.toMatch(/<a[^>]*text-accent[^>]*>/);
   });
 
@@ -394,9 +397,10 @@ describe('two-bar shell layout', () => {
       expect(block).toContain('overflow: hidden');
       expect(block).toContain('overscroll-behavior: none');
     }
-    expect(css.match(/@media \(orientation: portrait\)/g)?.length).toBe(1);
-    expect(css).toContain('43dvh');
-    expect(css).toContain('bottom: calc(43dvh + 0.75rem)');
+    expect(css).toContain('@media (max-width: 1199px) and (min-width: 700px)');
+    expect(css).toContain('@media (max-width: 699px)');
+    expect(css).toContain('--sheet-height: 44dvh');
+    expect(css).toContain('var(--sheet-height, 44dvh)');
   });
 });
 

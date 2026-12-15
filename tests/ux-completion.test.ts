@@ -27,14 +27,14 @@ describe('UX completion surfaces', () => {
     expect(helper).toContain('window.innerWidth / 2');
   });
 
-  it('keeps portrait padding inside the single orientation media query', () => {
+  it('keeps narrow padding inside the narrow viewport media query', () => {
     const css = read('src/app.css');
-    expect(css.match(/@media \(orientation: portrait\)/g)?.length).toBe(1);
-    const portrait = css.slice(css.indexOf('@media (orientation: portrait)'));
-    expect(portrait).toContain('.landing-shell > main,');
-    expect(portrait).toContain('.shell-route > main');
-    expect(portrait).toContain('padding-left: 1rem');
-    expect(portrait).toContain('padding-right: 1rem');
+    expect(css).toContain('@media (max-width: 699px)');
+    const narrow = css.slice(css.indexOf('@media (max-width: 699px)'));
+    expect(narrow).toContain('.landing-shell > main,');
+    expect(narrow).toContain('.shell-route > main');
+    expect(narrow).toContain('padding-left: 1rem');
+    expect(narrow).toContain('padding-right: 1rem');
     expect(read('src/pages/WorkspacePage.svelte')).not.toContain('matchMedia');
   });
 
@@ -57,7 +57,8 @@ describe('UX completion surfaces', () => {
     ]) {
       expect(page, token).toContain(token);
     }
-    expect(page).not.toContain('aria-label="Sort catalog results"');
+    expect(page).toContain('class="md:hidden"');
+    expect(page).toContain('aria-label="Sort catalog results"');
     expect(read('src/state/discovery-preferences.svelte.ts')).not.toContain('sortBy');
     expect(read('src/core/exporters/json.ts')).not.toContain('sortBy');
     expect(read('src/core/url-state.ts')).not.toContain('sortBy');

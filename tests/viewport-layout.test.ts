@@ -152,7 +152,7 @@ describe('document viewport lock', () => {
     expect(nav).toContain('global-nav-bar relative flex h-8 shrink-0');
     expect(nav).toContain('aria-label="Workspace"');
     expect(nav).toContain('cursor-not-allowed opacity-40');
-    expect(nav).toContain('hidden sm:inline');
+    expect(nav).toContain('hidden md:inline');
     const shell = readSource('src/components/shell/AppShell.svelte');
     expect(shell.match(/<GlobalNavBar\s*\/>/g)?.length).toBe(1);
     expect(shell.match(/<WorkspaceTopBar\s*\/>/g)?.length).toBe(1);
@@ -188,19 +188,22 @@ describe('document viewport lock', () => {
   });
 });
 
-describe('orientation-driven grid layout', () => {
-  it('uses one grid with named areas and a single portrait media query', () => {
+describe('responsive three-tier grid layout', () => {
+  it('uses one grid with named areas across wide, slide-over, and bottom-sheet tiers', () => {
     const css = readSource('src/app.css');
     const rootBlock = css.match(/\.workspace-root\s*\{[\s\S]*?\}/)?.[0] ?? '';
     for (const area of ['banner', 'peripherals', 'leftresizer', 'canvas', 'rightresizer', 'summary']) {
       expect(rootBlock, area).toContain(area);
     }
     expect(rootBlock).not.toContain('toolbar');
-    expect(css.match(/@media \(orientation: portrait\)/g)?.length).toBe(1);
-    expect(css.match(/grid-template-areas:/g)?.length).toBe(2);
+    expect(css).toContain('@media (max-width: 1199px) and (min-width: 700px)');
+    expect(css).toContain('@media (max-width: 699px)');
+    expect(css.match(/grid-template-areas:/g)?.length).toBe(3);
+    expect(css).toContain("'dock-handle'");
     expect(css).toContain("'dock-tabs'");
     expect(css).toContain("'dock'");
-    expect(css).toContain('43dvh');
+    expect(css).toContain('--sheet-height: 44dvh');
+    expect(css).toContain('--sheet-height: 76dvh');
   });
 
   it('repositions single mounts and selects layout without JavaScript', () => {
@@ -237,7 +240,7 @@ describe('orientation-driven grid layout', () => {
     expect(canvas).toContain('Object.values(preferences).some((p) => p?.enabled)');
   });
 
-  it('keeps the combined sidebar side by side in both orientations', () => {
+  it('keeps the combined sidebar side by side when wide and drills down when narrow', () => {
     const css = readSource('src/app.css');
     const rootBlock = css.match(/\.workspace-root\s*\{[\s\S]*?\}/)?.[0] ?? '';
     expect(rootBlock).toContain('minmax(400px, var(--left-pane-width, 440px))');
@@ -246,13 +249,17 @@ describe('orientation-driven grid layout', () => {
     expect(css).toContain('min-width: 120px');
     expect(css).toContain('max-width: 240px');
     expect(css).toContain('min-width: 260px');
-    const portrait = css.slice(css.indexOf('@media (orientation: portrait)'));
-    expect(portrait).toContain("[data-dock-tab='peripherals'] .workspace-peripherals");
-    expect(portrait).not.toContain('configuration');
+    expect(css).toContain('container-name: peripheral-panel');
+    expect(css).toContain('@container peripheral-panel (max-width: 379px)');
+    const narrow = css.slice(css.indexOf('@media (max-width: 699px)'));
+    expect(narrow).toContain("[data-dock-tab='peripherals'] .workspace-peripherals");
+    expect(narrow).not.toContain('configuration');
     const sidebar = readSource('src/components/workspace/CombinedSidebar.svelte');
     expect(sidebar).toContain('flex flex-row');
     expect(sidebar).toContain('combined-tree-column');
     expect(sidebar).toContain('combined-detail-column');
+    expect(sidebar).toContain('data-drill-view={drillView}');
+    expect(sidebar).toContain('combined-drill-back');
     const tree = readSource('src/components/workspace/PeripheralTree.svelte');
     const detail = readSource('src/components/workspace/PeripheralDetail.svelte');
     expect(tree).toContain('overflow-y-auto');
@@ -280,7 +287,9 @@ describe('global bar and modal viewport fit', () => {
     expect(source).toContain('global-top-bar h-12 shrink-0');
     expect(source).toContain('overflow-x-auto');
     expect(source).toContain('min-w-0');
-    expect(source).toContain('truncate max-w-[11rem]');
+    expect(source).toContain('truncate max-w-[9.5rem]');
+    expect(source).toContain('aria-label="More workspace actions"');
+    expect(source).toContain('role="menu"');
     expect(source).not.toContain('hidden sm:inline font-bold');
     expect(source).toContain('@solar-icons/svelte/bold-duotone/pen');
     expect(source).not.toContain('lucide-svelte');
@@ -293,7 +302,7 @@ describe('global bar and modal viewport fit', () => {
     expect(source).not.toContain('searchInputRef');
     const nav = readSource('src/components/shell/GlobalNavBar.svelte');
     expect(nav).toContain('global-nav-bar relative flex h-8 shrink-0');
-    expect(nav).toContain('hidden sm:inline');
+    expect(nav).toContain('hidden md:inline');
     expect(nav).not.toContain('overflow-x-auto');
     const canvas = readSource('src/components/workspace/PackageCanvas.svelte');
     expect(canvas).toContain('topBarUI.focusSearch = () =>');

@@ -993,10 +993,10 @@ describe('placement overlay interaction refresh', () => {
   it('places the find bar top-left and reserves the HUD for zoom and package rotation', () => {
     const canvas = readCanvas();
     expect(canvas).toContain(
-      'card card-border absolute top-14 left-3 z-20 flex flex-row items-center gap-1',
+      'card card-border absolute top-3 left-3 z-20 flex flex-row items-center gap-1',
     );
     expect(canvas).not.toContain('absolute top-14 right-3');
-    expect(canvas).not.toContain('absolute top-14 left-3 z-20 pointer-events-none');
+    expect(canvas).not.toContain('absolute top-3 left-3 z-20 pointer-events-none');
     expect(canvas).not.toContain('aria-pressed={placementSettings.overlayVisible}');
     expect(canvas).not.toContain('setPlacementOverlayVisible(next)');
     for (const token of [

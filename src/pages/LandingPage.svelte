@@ -210,7 +210,7 @@
       <div class="max-w-2xl space-y-3">
         <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">Plan a pinout</h1>
         <p class="text-sm text-base-content/60">
-          Search the generated catalog of STM32, CH32, RP, ESP32, Microchip SAM, and Nordic parts, then assign their pins.
+          Search the generated catalog of STM32, CH32, RP, ESP32, and Microchip SAM parts, then assign their pins.
         </p>
         <button
           type="button"

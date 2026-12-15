@@ -5,6 +5,7 @@
    * 120-240px; the detail column keeps a 260-320px minimum. Placement controls
    * live in the right summary drawer, not in this sidebar.
    */
+  import AltArrowLeft from '@solar-icons/svelte/bold-duotone/alt-arrow-left';
   import {
     type ChipData,
     type PeripheralStatus,
@@ -41,6 +42,20 @@
   }: Props = $props();
 
   let treeWidth = $state(160);
+  /** Transient narrow-container drill-down state; never persisted to share links or project files. */
+  let drillView = $state<'list' | 'detail'>('list');
+
+  function handleSelectPeripheral(name: string): void {
+    onSelectPeripheral(name);
+    drillView = 'detail';
+  }
+
+  $effect(() => {
+    const selected = viewPreferences.selectedPeripheral;
+    if (!selected || !(selected in chip.peripherals)) {
+      drillView = 'list';
+    }
+  });
 
   /** Clamp the internal split without ever collapsing either column. */
   function startTreeResize(e: PointerEvent): void {
@@ -62,6 +77,7 @@
 
 <div
   class="combined-sidebar h-full min-h-0 flex flex-row bg-base-100 overflow-hidden"
+  data-drill-view={drillView}
   style={`--tree-column-width: ${treeWidth}px;`}
 >
   <div class="combined-tree-column shrink-0 h-full min-h-0">
@@ -69,7 +85,7 @@
       {chip}
       {peripheralStatus}
       {peripheralModes}
-      {onSelectPeripheral}
+      onSelectPeripheral={handleSelectPeripheral}
     />
   </div>
 
@@ -81,18 +97,35 @@
     aria-label="Resize peripheral tree column"
   ></div>
 
-  <div class="combined-detail-column flex-1 min-w-[260px] h-full min-h-0 flex flex-col">
-    <PeripheralDetail
-      {chip}
-      peripheralName={viewPreferences.selectedPeripheral}
-      {assignments}
-      {peripheralModes}
-      {peripheralStatus}
-      {activeRemaps}
-      {onModeChange}
-      {onRemapChange}
-      {onToggleSignal}
-      {onFocusPin}
-    />
+  <div class="combined-detail-column flex-1 h-full min-h-0 flex flex-col">
+    <div class="combined-drill-back shrink-0 items-center justify-between gap-2 border-b border-base-300 bg-base-200 px-2 py-1">
+      <button
+        type="button"
+        onclick={() => (drillView = 'list')}
+        class="btn btn-ghost btn-sm min-h-10 gap-1 px-2 text-xs font-medium"
+      >
+        <AltArrowLeft class="size-4 shrink-0" />
+        <span>Peripherals</span>
+      </button>
+      {#if viewPreferences.selectedPeripheral}
+        <span class="font-mono text-xs font-semibold text-foreground truncate pr-1">
+          {viewPreferences.selectedPeripheral}
+        </span>
+      {/if}
+    </div>
+    <div class="flex-1 min-h-0 overflow-hidden flex flex-col">
+      <PeripheralDetail
+        {chip}
+        peripheralName={viewPreferences.selectedPeripheral}
+        {assignments}
+        {peripheralModes}
+        {peripheralStatus}
+        {activeRemaps}
+        {onModeChange}
+        {onRemapChange}
+        {onToggleSignal}
+        {onFocusPin}
+      />
+    </div>
   </div>
 </div>

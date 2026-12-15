@@ -3,6 +3,7 @@
   import ChevronRight from '@solar-icons/svelte/bold-duotone/alt-arrow-right';
   import Download from '@solar-icons/svelte/bold-duotone/download';
   import GitCompare from '@solar-icons/svelte/bold-duotone/git-diff';
+  import MenuDots from '@solar-icons/svelte/bold-duotone/menu-dots';
   import Pencil from '@solar-icons/svelte/bold-duotone/pen';
   import Redo2 from '@solar-icons/svelte/bold-duotone/undo-right';
   import SearchCheck from '@solar-icons/svelte/bold-duotone/magnifier-check';
@@ -15,6 +16,7 @@
   import { workspaceStore } from '../../state/workspace.svelte';
 
   let confirmClear = $state(false);
+  let overflowOpen = $state(false);
   let scrollRowEl = $state<HTMLDivElement | null>(null);
   let showScrollHint = $state(false);
   let editingName = $state(false);
@@ -23,6 +25,7 @@
 
   /** Transient edit mode only: no editing state enters persisted project data. */
   async function beginNameEdit(): Promise<void> {
+    overflowOpen = false;
     nameDraft = workspaceStore.state.projectName ?? '';
     editingName = true;
     await tick();
@@ -55,6 +58,7 @@
   });
 
   async function handleShare(): Promise<void> {
+    overflowOpen = false;
     const url = workspaceStore.buildShareUrl();
     try {
       await navigator.clipboard.writeText(url);
@@ -65,6 +69,15 @@
   }
 </script>
 
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && overflowOpen) {
+      e.preventDefault();
+      overflowOpen = false;
+    }
+  }}
+/>
+
 <header
   class="global-top-bar h-12 shrink-0 min-h-0 min-w-0 relative overflow-hidden border-b border-base-300 bg-base-100 select-none"
   aria-label="Workspace actions"
@@ -72,9 +85,9 @@
   <div
     bind:this={scrollRowEl}
     onscroll={updateScrollHint}
-    class="flex h-full w-full min-w-0 items-center gap-3 px-3 overflow-x-auto overscroll-x-contain"
+    class="flex h-full w-full min-w-0 items-center gap-2 sm:gap-3 px-2 sm:px-3 overflow-x-auto overscroll-x-contain"
   >
-    <div class="flex shrink-0 items-center gap-1.5">
+    <div class={`${editingName ? 'flex' : 'hidden lg:flex'} shrink-0 items-center gap-1.5`}>
       <img
         src={`${import.meta.env.BASE_URL}radiokit-logo.svg`}
         alt=""
@@ -116,17 +129,17 @@
       {/if}
     </div>
 
-    <div class="w-px h-5 shrink-0 bg-base-300"></div>
+    <div class="hidden lg:block w-px h-5 shrink-0 bg-base-300"></div>
 
     {#if workspaceStore.chip}
       <button
         type="button"
         onclick={() => (topBarUI.switcherOpen = true)}
-        class="btn btn-sm btn-outline gap-2 min-w-0 whitespace-nowrap"
+        class="btn btn-sm btn-outline gap-1.5 sm:gap-2 min-w-0 whitespace-nowrap"
         title="Switch MCU (Ctrl+K)"
         aria-keyshortcuts="Control+K Meta+K"
       >
-        <span class="font-mono font-semibold text-xs text-foreground truncate max-w-[11rem]">
+        <span class="font-mono font-semibold text-xs text-foreground truncate max-w-[9.5rem] sm:max-w-[12rem]">
           {workspaceStore.chip.id}
         </span>
         <span class="hidden lg:inline font-mono-tabular text-[11px] text-base-content/60">
@@ -164,50 +177,143 @@
         onclick={() => (confirmClear = !confirmClear)}
         title="Clear all assignments"
         aria-label="Clear all assignments"
-        class="btn btn-ghost btn-sm btn-square hover:text-error"
+        class="hidden lg:inline-flex btn btn-ghost btn-sm btn-square hover:text-error"
       >
         <Trash2 class="size-4" />
       </button>
-      <div class="mx-1 h-5 w-px bg-base-300"></div>
+      <div class="hidden lg:block mx-1 h-5 w-px bg-base-300"></div>
 
       <button
         type="button"
         onclick={() => (topBarUI.finderOpen = true)}
         title="Find pinout-compatible MCUs"
         aria-label="Compatible MCUs"
-        class="btn btn-sm btn-outline gap-1.5 text-xs font-medium whitespace-nowrap"
+        class="hidden lg:inline-flex btn btn-sm btn-outline gap-1.5 text-xs font-medium whitespace-nowrap"
       >
         <SearchCheck class="size-3.5" />
-        <span class="hidden lg:inline">Compatible MCUs</span>
+        <span>Compatible MCUs</span>
       </button>
       <button
         type="button"
         onclick={() => (topBarUI.diffOpen = true)}
         title="Compare two project pinouts"
         aria-label="Compare project pinouts"
-        class="btn btn-sm btn-outline gap-1.5 text-xs font-medium whitespace-nowrap"
+        class="hidden lg:inline-flex btn btn-sm btn-outline gap-1.5 text-xs font-medium whitespace-nowrap"
       >
         <GitCompare class="size-3.5" />
-        <span class="hidden lg:inline">Compare</span>
+        <span>Compare</span>
       </button>
       <button
         type="button"
         onclick={() => void handleShare()}
-        class="btn btn-sm btn-outline gap-1.5 text-xs font-medium whitespace-nowrap"
+        class="hidden lg:inline-flex btn btn-sm btn-outline gap-1.5 text-xs font-medium whitespace-nowrap"
       >
         <Share2 class="size-3.5" />
-        <span class="hidden md:inline">Share</span>
+        <span>Share</span>
       </button>
+
+      <!-- Compact overflow menu trigger for narrow and square screens (< lg) -->
       <button
         type="button"
-        onclick={() => (topBarUI.exportOpen = true)}
+        onclick={() => {
+          confirmClear = false;
+          overflowOpen = !overflowOpen;
+        }}
+        title="More workspace actions"
+        aria-label="More workspace actions"
+        aria-haspopup="menu"
+        aria-expanded={overflowOpen}
+        class="lg:hidden btn btn-ghost btn-sm btn-square"
+      >
+        <MenuDots class="size-4" />
+      </button>
+
+      <button
+        type="button"
+        onclick={() => {
+          overflowOpen = false;
+          topBarUI.exportOpen = true;
+        }}
+        title="Export pinout"
+        aria-label="Export pinout"
         class="btn btn-sm btn-primary gap-1.5 text-xs font-semibold whitespace-nowrap"
       >
         <Download class="size-3.5" />
-        <span>Export</span>
+        <span class="hidden sm:inline">Export</span>
       </button>
     </div>
   </div>
+
+  {#if overflowOpen}
+    <button
+      type="button"
+      class="fixed inset-0 z-40 cursor-default bg-transparent"
+      onclick={() => (overflowOpen = false)}
+      aria-label="Close workspace actions menu"
+      tabindex="-1"
+    ></button>
+    <div
+      role="menu"
+      aria-label="More workspace actions"
+      class="card card-border fixed right-3 top-20 z-50 w-56 bg-base-100 shadow-xl p-1.5 text-xs"
+    >
+      <button
+        type="button"
+        role="menuitem"
+        onclick={() => void beginNameEdit()}
+        class="btn btn-ghost btn-sm min-h-10 w-full justify-start gap-2 font-normal text-foreground"
+      >
+        <Pencil class="size-3.5 shrink-0 text-base-content/70" />
+        <span class="truncate">Rename project</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        onclick={() => {
+          overflowOpen = false;
+          topBarUI.finderOpen = true;
+        }}
+        class="btn btn-ghost btn-sm min-h-10 w-full justify-start gap-2 font-normal text-foreground"
+      >
+        <SearchCheck class="size-3.5 shrink-0 text-base-content/70" />
+        <span>Compatible MCUs</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        onclick={() => {
+          overflowOpen = false;
+          topBarUI.diffOpen = true;
+        }}
+        class="btn btn-ghost btn-sm min-h-10 w-full justify-start gap-2 font-normal text-foreground"
+      >
+        <GitCompare class="size-3.5 shrink-0 text-base-content/70" />
+        <span>Compare pinouts</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        onclick={() => void handleShare()}
+        class="btn btn-ghost btn-sm min-h-10 w-full justify-start gap-2 font-normal text-foreground"
+      >
+        <Share2 class="size-3.5 shrink-0 text-base-content/70" />
+        <span>Copy share link</span>
+      </button>
+      <div class="my-1 border-t border-base-300"></div>
+      <button
+        type="button"
+        role="menuitem"
+        onclick={() => {
+          overflowOpen = false;
+          confirmClear = true;
+        }}
+        class="btn btn-ghost btn-sm min-h-10 w-full justify-start gap-2 font-normal text-error"
+      >
+        <Trash2 class="size-3.5 shrink-0" />
+        <span>Clear all assignments</span>
+      </button>
+    </div>
+  {/if}
 
   {#if confirmClear}
     <div class="card card-border fixed right-3 top-20 z-50 w-64 bg-base-100 shadow-xl p-3 text-xs">

@@ -39,3 +39,13 @@ export function resolveTextAngle(side: PackageSide): 0 | -90 {
 export function localLabelAngle(side: PackageSide, rotation: PackageRotation): number {
   return resolveTextAngle(displayedSide(side, rotation)) - rotation;
 }
+
+/**
+ * Local X direction (+1 or -1) along a label's rotated baseline that points
+ * outward away from the IC body. Displayed `right` (screen angle 0, +x right)
+ * and `top` (screen angle -90, +x up) extend along +x; displayed `left` (+x
+ * right) and `bottom` (+x up) extend along -x.
+ */
+export function tagOutwardDir(displayed: PackageSide): 1 | -1 {
+  return displayed === 'right' || displayed === 'top' ? 1 : -1;
+}

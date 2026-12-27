@@ -96,6 +96,17 @@
   --pin-text: var(--color-base-content);
   --pin-selected-text: var(--color-info-content);
 
+  /* Opaque light-backed BGA ball fills for high contrast over the dark IC substrate. */
+  --bga-unused-fill: color-mix(in oklab, var(--color-base-300) 42%, var(--color-base-100));
+  --bga-unused-stroke: color-mix(in oklab, var(--color-base-content) 48%, var(--color-base-100));
+  --bga-power-fill: color-mix(in oklab, var(--color-warning) 34%, var(--color-base-100));
+  --bga-assigned-fill: color-mix(in oklab, var(--color-success) 30%, var(--color-base-100));
+  --bga-partial-fill: color-mix(in oklab, var(--color-warning) 36%, var(--color-base-100));
+  --bga-conflict-fill: color-mix(in oklab, var(--color-error) 34%, var(--color-base-100));
+  --bga-remap-fill: color-mix(in oklab, var(--color-info) 30%, var(--color-base-100));
+  --bga-crosshair-fill: color-mix(in oklab, var(--color-info) 22%, transparent);
+  --bga-crosshair-stroke: color-mix(in oklab, var(--color-info) 55%, transparent);
+
   --scrollbar-thumb: color-mix(in oklab, var(--color-base-content) 28%, transparent);
   --scrollbar-thumb-hover: color-mix(in oklab, var(--color-base-content) 48%, transparent);
 

@@ -104,12 +104,13 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="fixed inset-0 z-40" onclick={onClose} oncontextmenu={(e) => { e.preventDefault(); onClose(); }}></div>
+<div data-canvas-overlay class="fixed inset-0 z-40" onclick={onClose} oncontextmenu={(e) => { e.preventDefault(); onClose(); }}></div>
 
 <div
+  data-canvas-overlay
   bind:clientWidth={measuredWidth}
   bind:clientHeight={measuredHeight}
-  class="card card-border fixed z-50 w-[236px] bg-base-100 shadow-xl py-1 text-xs"
+  class="card card-border fixed z-50 w-[236px] bg-base-100 shadow-xl py-1 text-xs overscroll-contain touch-pan-y"
   style={`left: ${clampedPos.left}px; top: ${clampedPos.top}px; max-height: 88dvh; overflow-y: auto;`}
   role="menu"
 >

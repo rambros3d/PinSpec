@@ -129,9 +129,10 @@
 <!-- Backdrop click catcher -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="fixed inset-0 z-40" onclick={onClose}></div>
+<div data-canvas-overlay class="fixed inset-0 z-40" onclick={onClose}></div>
 
 <div
+  data-canvas-overlay
   bind:clientWidth={measuredWidth}
   bind:clientHeight={measuredHeight}
   class="card card-border fixed z-50 w-[310px] flex flex-col bg-base-100 shadow-xl overflow-hidden text-xs"
@@ -140,7 +141,7 @@
   aria-label={`Assign signal to ${pin.name}`}
 >
   <!-- Header -->
-  <div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-base-300 bg-base-200">
+  <div class="shrink-0 flex items-center justify-between gap-2 px-3 py-2 border-b border-base-300 bg-base-200">
     <div class="min-w-0">
       <div class="flex items-center gap-1.5 font-mono-tabular font-semibold text-foreground">
         <span>{pin.name}</span>
@@ -208,7 +209,7 @@
   </div>
 
   <!-- Search Input -->
-  <div class="px-2.5 py-2 border-b border-base-300">
+  <div class="shrink-0 px-2.5 py-2 border-b border-base-300">
     <div class="relative flex items-center">
       <Search class="size-3.5 text-base-content/40 absolute left-2.5 pointer-events-none" />
       <input
@@ -227,7 +228,7 @@
   </div>
 
   <!-- Signal Options List -->
-  <div class="flex-1 overflow-y-auto p-1.5 space-y-2">
+  <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-1.5 space-y-2">
     {#if filteredGpio.length > 0}
       <div>
         <div class="px-2 py-1 text-[11px] font-medium text-base-content/60">

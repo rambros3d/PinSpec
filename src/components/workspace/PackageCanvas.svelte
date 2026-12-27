@@ -343,8 +343,17 @@
     zoom = view.zoom;
   }
 
+  /** Floating popovers, menus, backdrops, and HUD cards own their own scrolling. */
+  function isOverlayTarget(target: EventTarget | null): boolean {
+    return (
+      target instanceof Element &&
+      target.closest('[data-canvas-overlay], [data-placement-furniture]') !== null
+    );
+  }
+
   /** Wheel input: discrete step for a mouse wheel, fine step for trackpad pinch. */
   function handleWheel(e: WheelEvent): void {
+    if (isOverlayTarget(e.target)) return;
     e.preventDefault();
     zoomBy(wheelZoomFactor(e.deltaY, e.ctrlKey || e.metaKey), e.clientX, e.clientY);
   }
@@ -364,12 +373,14 @@
   }
 
   function handleGestureStart(e: Event): void {
+    if (isOverlayTarget(e.target)) return;
     e.preventDefault();
     dragging = false;
     gestureScale = (e as CanvasGestureEvent).scale || 1;
   }
 
   function handleGestureChange(e: Event): void {
+    if (isOverlayTarget(e.target)) return;
     e.preventDefault();
     const scale = (e as CanvasGestureEvent).scale || 1;
     if (gestureScale > 0 && scale > 0) zoomBy(scale / gestureScale);
@@ -377,6 +388,7 @@
   }
 
   function handleGestureEnd(e: Event): void {
+    if (isOverlayTarget(e.target)) return;
     e.preventDefault();
     gestureScale = 1;
   }

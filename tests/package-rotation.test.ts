@@ -10,6 +10,7 @@ import {
   isQuarterTurn,
   localLabelAngle,
   resolveTextAngle,
+  tagOutwardDir,
   type PackageSide,
 } from '../src/core/package-rotation';
 import { createEmptyWorkspace } from '../src/core/solver';
@@ -133,6 +134,31 @@ describe('pure package rotation geometry helpers', () => {
     expect(isQuarterTurn(180)).toBe(false);
     expect(isQuarterTurn(270)).toBe(true);
   });
+
+  it('points every external signal tag strictly outward for all 16 side and rotation pairs', () => {
+    const outward: Record<PackageSide, [number, number]> = {
+      left: [-1, 0],
+      right: [1, 0],
+      top: [0, -1],
+      bottom: [0, 1],
+    };
+    const rotate = (x: number, y: number, deg: number): [number, number] => {
+      const rad = (deg * Math.PI) / 180;
+      return [
+        Math.round(x * Math.cos(rad) - y * Math.sin(rad)) || 0,
+        Math.round(x * Math.sin(rad) + y * Math.cos(rad)) || 0,
+      ];
+    };
+    for (const rotation of PACKAGE_ROTATIONS) {
+      for (const side of SIDES) {
+        const shown = displayedSide(side, rotation);
+        const dir = tagOutwardDir(shown);
+        const screenAngle = rotation + localLabelAngle(side, rotation);
+        const actual = rotate(dir, 0, screenAngle);
+        expect(actual, `${side} at ${rotation} (displayed ${shown})`).toEqual(outward[shown]);
+      }
+    }
+  });
 });
 
 describe('rendered body measurement marker', () => {
@@ -167,9 +193,48 @@ describe('pin bounds measurement markers', () => {
     expect(pad).toContain('x={item.x}');
     expect(pad).toContain('height={item.height}');
     expect(perimeter.match(/data-pin-bounds/g)).toHaveLength(1);
-    const tag = perimeter.match(/<rect\s+x=\{item\.x - 8 - tagW\}[\s\S]*?\/>/)?.[0] ?? '';
-    expect(tag).not.toContain('data-pin-bounds');
+    const tagGroup =
+      perimeter.match(
+        /<g transform=\{`translate\(\$\{tagAnchorX\}, \$\{tagAnchorY\}\) rotate\(\$\{labelAngle\}\)`\}>[\s\S]*?<\/g>/,
+      )?.[0] ?? '';
+    expect(tagGroup).not.toBe('');
+    expect(tagGroup).toContain('x={tagDir > 0 ? 0 : -tagW}');
+    expect(tagGroup).toContain('x={tagDir > 0 ? tagW / 2 : -tagW / 2}');
+    expect(tagGroup).toContain('text-anchor="middle"');
+    expect(tagGroup).toContain('dominant-baseline="central"');
+    expect(tagGroup).not.toContain('data-pin-bounds');
+    expect(perimeter).toContain('transform={`rotate(${labelAngle} ${cx} ${cy})`}');
     expect(perimeter).toContain('{item.pin.pos}');
+  });
+
+  it('keeps wheel and gesture zoom out of floating overlays so the pin popup scrolls', () => {
+    const canvas = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'components', 'workspace', 'PackageCanvas.svelte'),
+      'utf8',
+    );
+    const popover = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'components', 'workspace', 'PinPopover.svelte'),
+      'utf8',
+    );
+    const menu = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'components', 'workspace', 'PinContextMenu.svelte'),
+      'utf8',
+    );
+
+    expect(canvas).toContain("closest('[data-canvas-overlay], [data-placement-furniture]')");
+    for (const fn of [
+      /function handleWheel\(e: WheelEvent\): void \{[\s\S]*?\n  \}/,
+      /function handleGestureStart\(e: Event\): void \{[\s\S]*?\n  \}/,
+      /function handleGestureChange\(e: Event\): void \{[\s\S]*?\n  \}/,
+      /function handleGestureEnd\(e: Event\): void \{[\s\S]*?\n  \}/,
+    ]) {
+      expect(canvas.match(fn)?.[0] ?? '').toContain('if (isOverlayTarget(e.target)) return;');
+    }
+    expect(popover.match(/data-canvas-overlay/g)).toHaveLength(2);
+    expect(popover).toContain('flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y');
+    expect(popover).toContain('shrink-0 flex items-center justify-between');
+    expect(menu.match(/data-canvas-overlay/g)).toHaveLength(2);
+    expect(menu).toContain('overscroll-contain touch-pan-y');
   });
 
   it('wraps the grid ball circle and visible text but leaves decorations outside', () => {
@@ -179,8 +244,8 @@ describe('pin bounds measurement markers', () => {
     const boundsGroup = grid.match(/<g data-pin-bounds>[\s\S]*?\n      <\/g>/)?.[0] ?? '';
     expect(boundsGroup).toContain('cx={ball.cx}');
     expect(boundsGroup).toContain('r={r}');
-    expect(boundsGroup).toContain('{compactLabel(ball.pin.name, 5)}');
-    expect(boundsGroup).toContain('{compactLabel(ball.pin.name, 6)}');
+    expect(boundsGroup).toContain('{compactLabel(ball.pin.name, 7)}');
+    expect(boundsGroup).toContain('{compactLabel(`${asgn.peripheral}_${asgn.signal}`, 10)}');
     expect(boundsGroup).toContain('{ball.pin.pos}');
     expect(boundsGroup).toContain('{compactLabel(lbl, 10)}');
     expect(boundsGroup).not.toContain('var(--pin-remap)');

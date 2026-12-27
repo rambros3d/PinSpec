@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PERIPHERAL_STATUS_VIEW,
   basePinStatus,
+  gridBallTokens,
   isPowerPin,
   pinStatusTokens,
 } from '../src/core/pin-view';
@@ -106,6 +107,84 @@ describe('pure pin view helpers', () => {
     }
     expect(pinStatusTokens('power', { selected: true }).stroke).toBe('var(--pin-power)');
     expect(pinStatusTokens('conflict', { selected: true }).stroke).toBe('var(--pin-conflict)');
+  });
+
+  it('maps BGA balls to opaque light-backed tokens across statuses and interaction flags', () => {
+    expect(gridBallTokens('power')).toEqual({
+      fill: 'var(--bga-power-fill)',
+      stroke: 'var(--pin-power)',
+      text: 'var(--pin-text)',
+    });
+    expect(gridBallTokens('assigned')).toEqual({
+      fill: 'var(--bga-assigned-fill)',
+      stroke: 'var(--pin-assigned)',
+      text: 'var(--pin-text)',
+    });
+    expect(gridBallTokens('partial')).toEqual({
+      fill: 'var(--bga-partial-fill)',
+      stroke: 'var(--pin-partial)',
+      text: 'var(--pin-text)',
+    });
+    expect(gridBallTokens('conflict')).toEqual({
+      fill: 'var(--bga-conflict-fill)',
+      stroke: 'var(--pin-conflict)',
+      text: 'var(--pin-text)',
+    });
+    expect(gridBallTokens('unused')).toEqual({
+      fill: 'var(--bga-unused-fill)',
+      stroke: 'var(--bga-unused-stroke)',
+      text: 'var(--pin-text)',
+    });
+    expect(gridBallTokens('conflict', { selected: true, highlighted: true, remapSource: true })).toEqual({
+      fill: 'var(--pin-selected-fill)',
+      stroke: 'var(--pin-remap)',
+      text: 'var(--pin-selected-text)',
+    });
+    expect(gridBallTokens('conflict', { highlighted: true })).toEqual({
+      fill: 'var(--bga-remap-fill)',
+      stroke: 'var(--pin-remap)',
+      text: 'var(--pin-text)',
+    });
+    for (const status of ['assigned', 'partial', 'unused'] as const) {
+      expect(gridBallTokens(status, { selected: true }).stroke).toBe('var(--pin-remap)');
+    }
+    expect(gridBallTokens('power', { selected: true }).stroke).toBe('var(--pin-power)');
+    expect(gridBallTokens('conflict', { selected: true }).stroke).toBe('var(--pin-conflict)');
+  });
+
+  it('defines opaque base-100-backed BGA ball fills and crosshair tokens in app.css', () => {
+    const css = fs.readFileSync(path.join(process.cwd(), 'src/app.css'), 'utf8');
+    for (const token of [
+      '--bga-unused-fill',
+      '--bga-power-fill',
+      '--bga-assigned-fill',
+      '--bga-partial-fill',
+      '--bga-conflict-fill',
+      '--bga-remap-fill',
+    ]) {
+      const match = css.match(new RegExp(`${token}:\\s*([^;]+);`));
+      expect(match?.[1], token).toBeDefined();
+      expect(match?.[1], token).toContain('var(--color-base-100)');
+      expect(match?.[1], token).not.toContain('transparent');
+    }
+    expect(css).toContain('--bga-unused-stroke:');
+    expect(css).toContain('--bga-crosshair-fill:');
+    expect(css).toContain('--bga-crosshair-stroke:');
+  });
+
+  it('renders BGA balls with opaque tokens, always-visible assigned signals, and a hover/focus crosshair', () => {
+    const grid = fs.readFileSync(
+      path.join(process.cwd(), 'src/components/workspace/GridPackage.svelte'),
+      'utf8',
+    );
+    expect(grid).toContain('gridBallTokens');
+    expect(grid).not.toContain('pinStatusTokens');
+    expect(grid).not.toContain('zoom < 1.05');
+    expect(grid).toContain('data-bga-crosshair');
+    expect(grid).toContain('hoveredBall');
+    expect(grid).toContain('onfocus=');
+    expect(grid).toContain('onblur=');
+    expect(grid).toContain('fill={colors.text}');
   });
 
   it('keeps the peripheral status tokens keyed by solver status', () => {

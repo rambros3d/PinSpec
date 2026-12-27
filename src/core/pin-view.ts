@@ -125,6 +125,59 @@ export function pinStatusTokens(
   }
 }
 
+/** Opaque light-backed ball tokens for BGA/WLCSP matrices over the dark IC substrate. */
+export function gridBallTokens(
+  status: PinVisualStatus,
+  flags: PinStatusFlags = {},
+): Pick<PinStatusTokens, 'fill' | 'stroke' | 'text'> {
+  if (flags.remapSource) {
+    return {
+      fill: 'var(--pin-selected-fill)',
+      stroke: 'var(--pin-remap)',
+      text: 'var(--pin-selected-text)',
+    };
+  }
+  if (flags.highlighted) {
+    return {
+      fill: 'var(--bga-remap-fill)',
+      stroke: 'var(--pin-remap)',
+      text: 'var(--pin-text)',
+    };
+  }
+  switch (status) {
+    case 'power':
+      return {
+        fill: 'var(--bga-power-fill)',
+        stroke: 'var(--pin-power)',
+        text: 'var(--pin-text)',
+      };
+    case 'assigned':
+      return {
+        fill: 'var(--bga-assigned-fill)',
+        stroke: flags.selected ? 'var(--pin-remap)' : 'var(--pin-assigned)',
+        text: 'var(--pin-text)',
+      };
+    case 'partial':
+      return {
+        fill: 'var(--bga-partial-fill)',
+        stroke: flags.selected ? 'var(--pin-remap)' : 'var(--pin-partial)',
+        text: 'var(--pin-text)',
+      };
+    case 'conflict':
+      return {
+        fill: 'var(--bga-conflict-fill)',
+        stroke: 'var(--pin-conflict)',
+        text: 'var(--pin-text)',
+      };
+    default:
+      return {
+        fill: 'var(--bga-unused-fill)',
+        stroke: flags.selected ? 'var(--pin-remap)' : 'var(--bga-unused-stroke)',
+        text: 'var(--pin-text)',
+      };
+  }
+}
+
 /** Single source of hue, border, badge, and label tokens for peripheral status. */
 export const PERIPHERAL_STATUS_VIEW: Readonly<Record<PeripheralStatus, PeripheralStatusView>> = {
   none: {

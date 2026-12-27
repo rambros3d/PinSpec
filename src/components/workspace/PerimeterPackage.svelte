@@ -11,7 +11,12 @@
 
 <script lang="ts">
   import { pinKeyboardClick } from '../../state/pin-keyboard';
-  import { isQuarterTurn, localLabelAngle } from '../../core/package-rotation';
+  import {
+    displayedSide,
+    isQuarterTurn,
+    localLabelAngle,
+    tagOutwardDir,
+  } from '../../core/package-rotation';
   import { pinStatusTokens } from '../../core/pin-view';
   import {
     formatMuxLabel,
@@ -471,6 +476,8 @@
     {@const cx = item.x + item.width / 2}
     {@const cy = item.y + item.height / 2}
     {@const labelAngle = localLabelAngle(item.side, rotation)}
+    {@const shownSide = displayedSide(item.side, rotation)}
+    {@const tagDir = tagOutwardDir(shownSide)}
 
     <g
       data-pin-pos={item.pin.pos}
@@ -526,9 +533,10 @@
       <!-- Pin Port Name inside pad -->
       <text
         x={cx}
-        y={cy + 3.5}
+        y={cy}
         text-anchor="middle"
-        transform={`rotate(${labelAngle} ${cx} ${cy + 3.5})`}
+        dominant-baseline="central"
+        transform={`rotate(${labelAngle} ${cx} ${cy})`}
         class="font-mono font-medium pointer-events-none fill-base-content"
         font-size={layout.pitch < 24 ? 8.5 : 10}
       >
@@ -539,9 +547,10 @@
       {#if item.side === 'left'}
         <text
           x={layout.originX + 6}
-          y={cy + 3}
-          transform={`rotate(${labelAngle} ${layout.originX + 6} ${cy + 3})`}
+          y={cy}
+          transform={`rotate(${labelAngle} ${layout.originX + 6} ${cy})`}
           text-anchor="start"
+          dominant-baseline="central"
           class="font-mono fill-base-content/40 pointer-events-none"
           font-size="8.5"
         >
@@ -550,9 +559,10 @@
       {:else if item.side === 'right'}
         <text
           x={layout.originX + layout.bodyWidth - 6}
-          y={cy + 3}
-          transform={`rotate(${labelAngle} ${layout.originX + layout.bodyWidth - 6} ${cy + 3})`}
+          y={cy}
+          transform={`rotate(${labelAngle} ${layout.originX + layout.bodyWidth - 6} ${cy})`}
           text-anchor="end"
+          dominant-baseline="central"
           class="font-mono fill-base-content/40 pointer-events-none"
           font-size="8.5"
         >
@@ -561,9 +571,10 @@
       {:else if item.side === 'bottom'}
         <text
           x={cx}
-          y={layout.originY + layout.bodyHeight - 6}
-          transform={`rotate(${labelAngle} ${cx} ${layout.originY + layout.bodyHeight - 6})`}
+          y={layout.originY + layout.bodyHeight - 9}
+          transform={`rotate(${labelAngle} ${cx} ${layout.originY + layout.bodyHeight - 9})`}
           text-anchor="middle"
+          dominant-baseline="central"
           class="font-mono fill-base-content/40 pointer-events-none"
           font-size="8.5"
         >
@@ -572,9 +583,10 @@
       {:else}
         <text
           x={cx}
-          y={layout.originY + 13}
-          transform={`rotate(${labelAngle} ${cx} ${layout.originY + 13})`}
+          y={layout.originY + 9}
+          transform={`rotate(${labelAngle} ${cx} ${layout.originY + 9})`}
           text-anchor="middle"
+          dominant-baseline="central"
           class="font-mono fill-base-content/40 pointer-events-none"
           font-size="8.5"
         >
@@ -612,9 +624,21 @@
 
       <!-- External Signal + User Label Tag (always visible at all zoom levels) -->
       {#if tag}
-        {@const tagW = Math.min(compact ? 108 : 152, Math.max(46, tag.length * 6.3 + 12))}
+        {@const tagW = Math.min(compact ? 112 : 156, Math.max(48, tag.length * 6.5 + 14))}
         {@const tagH = Math.min(18, layout.padThick)}
         {@const displayTag = tag.length > (compact ? 16 : 22) ? `${tag.slice(0, compact ? 15 : 21)}...` : tag}
+        {@const tagAnchorX =
+          item.side === 'left'
+            ? item.x - 8
+            : item.side === 'right'
+              ? item.x + item.width + 8
+              : cx}
+        {@const tagAnchorY =
+          item.side === 'top'
+            ? item.y - 8
+            : item.side === 'bottom'
+              ? item.y + item.height + 8
+              : cy}
 
         {#if item.side === 'left'}
           <line
@@ -625,26 +649,6 @@
             stroke={colors.stroke}
             stroke-width="1.2"
           />
-          <rect
-            x={item.x - 8 - tagW}
-            y={cy - tagH / 2}
-            width={tagW}
-            height={tagH}
-            rx="3"
-            fill={colors.tagBg}
-            stroke={colors.stroke}
-            stroke-width="1"
-          />
-          <text
-            x={item.x - 13}
-            y={cy + 3.5}
-            transform={`rotate(${labelAngle} ${item.x - 13} ${cy + 3.5})`}
-            text-anchor="end"
-            class="font-mono font-medium fill-base-content pointer-events-none"
-            font-size={layout.pitch < 24 ? 8.5 : 9.5}
-          >
-            {displayTag}
-          </text>
         {:else if item.side === 'right'}
           <line
             x1={item.x + item.width}
@@ -654,26 +658,6 @@
             stroke={colors.stroke}
             stroke-width="1.2"
           />
-          <rect
-            x={item.x + item.width + 8}
-            y={cy - tagH / 2}
-            width={tagW}
-            height={tagH}
-            rx="3"
-            fill={colors.tagBg}
-            stroke={colors.stroke}
-            stroke-width="1"
-          />
-          <text
-            x={item.x + item.width + 13}
-            y={cy + 3.5}
-            transform={`rotate(${labelAngle} ${item.x + item.width + 13} ${cy + 3.5})`}
-            text-anchor="start"
-            class="font-mono font-medium fill-base-content pointer-events-none"
-            font-size={layout.pitch < 24 ? 8.5 : 9.5}
-          >
-            {displayTag}
-          </text>
         {:else if item.side === 'top'}
           <line
             x1={cx}
@@ -683,27 +667,6 @@
             stroke={colors.stroke}
             stroke-width="1.2"
           />
-          <g transform={`translate(${cx}, ${item.y - 8}) rotate(${labelAngle})`}>
-            <rect
-              x="0"
-              y={-tagH / 2}
-              width={tagW}
-              height={tagH}
-              rx="3"
-              fill={colors.tagBg}
-              stroke={colors.stroke}
-              stroke-width="1"
-            />
-            <text
-              x="6"
-              y="3.5"
-              text-anchor="start"
-              class="font-mono font-medium fill-base-content pointer-events-none"
-              font-size={layout.pitch < 24 ? 8.5 : 9.5}
-            >
-              {displayTag}
-            </text>
-          </g>
         {:else}
           <line
             x1={cx}
@@ -713,28 +676,30 @@
             stroke={colors.stroke}
             stroke-width="1.2"
           />
-          <g transform={`translate(${cx}, ${item.y + item.height + 8}) rotate(${labelAngle})`}>
-            <rect
-              x={-tagW}
-              y={-tagH / 2}
-              width={tagW}
-              height={tagH}
-              rx="3"
-              fill={colors.tagBg}
-              stroke={colors.stroke}
-              stroke-width="1"
-            />
-            <text
-              x="-6"
-              y="3.5"
-              text-anchor="end"
-              class="font-mono font-medium fill-base-content pointer-events-none"
-              font-size={layout.pitch < 24 ? 8.5 : 9.5}
-            >
-              {displayTag}
-            </text>
-          </g>
         {/if}
+
+        <g transform={`translate(${tagAnchorX}, ${tagAnchorY}) rotate(${labelAngle})`}>
+          <rect
+            x={tagDir > 0 ? 0 : -tagW}
+            y={-tagH / 2}
+            width={tagW}
+            height={tagH}
+            rx="3"
+            fill={colors.tagBg}
+            stroke={colors.stroke}
+            stroke-width="1"
+          />
+          <text
+            x={tagDir > 0 ? tagW / 2 : -tagW / 2}
+            y="0"
+            text-anchor="middle"
+            dominant-baseline="central"
+            class="font-mono font-medium fill-base-content pointer-events-none"
+            font-size={layout.pitch < 24 ? 8.5 : 9.5}
+          >
+            {displayTag}
+          </text>
+        </g>
       {/if}
     </g>
   {/each}

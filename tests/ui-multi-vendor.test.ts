@@ -43,7 +43,7 @@ describe('vendor-correct mux labels', () => {
 
   it('uses the shared helper in every UI mux-label site', () => {
     const sites = [
-      'src/components/workspace/PackageCanvas.svelte',
+      'src/components/workspace/PinHoverReadout.svelte',
       'src/components/workspace/PinPopover.svelte',
       'src/components/workspace/PinContextMenu.svelte',
       'src/components/workspace/SummaryDrawer.svelte',

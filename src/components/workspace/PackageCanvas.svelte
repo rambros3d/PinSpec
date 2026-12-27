@@ -29,7 +29,6 @@
     type PinBoundsRect,
   } from '../../core/placement-rings';
   import {
-    formatMuxLabel,
     getChipMuxModel,
     type ChipData,
     type PackageRotation,
@@ -45,9 +44,9 @@
   import GridPackage from './GridPackage.svelte';
   import PerimeterPackage from './PerimeterPackage.svelte';
   import PinContextMenu from './PinContextMenu.svelte';
+  import PinHoverReadout from './PinHoverReadout.svelte';
   import PinPopover from './PinPopover.svelte';
   import PlacementOverlay from './PlacementOverlay.svelte';
-  import PinTagPills from './PinTagPills.svelte';
 
   interface Props {
     chip: ChipData;
@@ -127,8 +126,8 @@
   // Measured overlay bounds; defaults keep the first render inside the viewport.
   let popoverSize = $state({ width: 310, height: 400 });
   let contextSize = $state({ width: 236, height: 230 });
-  let tooltipWidth = $state(268);
-  let tooltipHeight = $state(220);
+  let tooltipWidth = $state(560);
+  let tooltipHeight = $state(240);
 
   const muxModel = $derived(getChipMuxModel(chip));
 
@@ -880,81 +879,22 @@
     {/if}
   </div>
 
-  <!-- Hover Floating AF Table Tooltip -->
+  <!-- Hover Dual-Pane MUX Readout (pure preview, clears on unhover) -->
   {#if hoveredPin && !popover && !contextMenu && !dragging}
-    {@const hPin = hoveredPin.pin}
-    {@const hAsgn = assignments[hPin.pos]}
-    {@const hLabel = labels[hPin.pos]}
-    <div
-      bind:clientWidth={tooltipWidth}
-      bind:clientHeight={tooltipHeight}
-      class="card card-border fixed z-30 w-[268px] pointer-events-none bg-base-100/95 shadow-lg p-2.5 text-xs"
-      style={`left: ${tooltipPos.left}px; top: ${tooltipPos.top}px; max-height: 88dvh; overflow: hidden;`}
-    >
-      <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-base-300">
-        <span class="font-mono font-semibold text-foreground">
-          {hPin.name}
-        </span>
-        <span class="font-mono-tabular text-[11px] text-base-content/60">
-          Pin {hPin.pos} · {hPin.type.toUpperCase()}
-        </span>
-      </div>
-
-      {#if hPin.bondedNames?.length}
-        <div class="mt-1 font-mono text-[11px] text-info">
-          Bonded pads: {hPin.bondedNames.join(' / ')}
-        </div>
-      {/if}
-
-      {#if hPin.tags?.length}
-        <div class="mt-1"><PinTagPills tags={hPin.tags} compact={true} /></div>
-      {/if}
-
-      {#if hAsgn}
-        <div class="mt-1.5 flex items-center justify-between text-[11px]">
-          <span class="text-base-content/60">Active</span>
-          <span class="font-mono font-medium text-success">
-            {hAsgn.peripheral}_{hAsgn.signal} ({formatMuxLabel(hAsgn, muxModel)})
-          </span>
-        </div>
-      {/if}
-
-      {#if hLabel}
-        <div class="mt-1 flex items-center justify-between text-[11px]">
-          <span class="text-base-content/60">Label</span>
-          <span class="font-mono text-info">{hLabel}</span>
-        </div>
-      {/if}
-
-      {#if hPin.signals.length > 0}
-        <div class="mt-2 pt-1.5 border-t border-base-300">
-          <div class="text-[10px] font-medium text-base-content/60 mb-1">
-            Mux options ({hPin.signals.length})
-          </div>
-          <div class="grid grid-cols-1 gap-0.5 max-h-[140px] overflow-hidden">
-            {#each hPin.signals.slice(0, 10) as sig}
-              <div class="flex items-center justify-between font-mono-tabular text-[11px]">
-                <span class="text-foreground truncate">
-                  {sig.peripheral}_{sig.signal}
-                </span>
-                <span class="text-base-content/60 ml-2 shrink-0">
-                  {formatMuxLabel(sig, muxModel)}
-                </span>
-              </div>
-            {/each}
-            {#if hPin.signals.length > 10}
-              <div class="text-[10px] text-base-content/60">
-                +{hPin.signals.length - 10} more signals (click to inspect)
-              </div>
-            {/if}
-          </div>
-        </div>
-      {:else}
-        <div class="mt-1.5 text-[11px] text-base-content/60">
-          Dedicated {hPin.type} pin.
-        </div>
-      {/if}
-    </div>
+    <PinHoverReadout
+      pin={hoveredPin.pin}
+      assignment={assignments[hoveredPin.pin.pos]}
+      label={labels[hoveredPin.pin.pos] ?? ''}
+      muxModel={muxModel}
+      left={tooltipPos.left}
+      top={tooltipPos.top}
+      onMeasure={(size) => {
+        if (tooltipWidth !== size.width || tooltipHeight !== size.height) {
+          tooltipWidth = size.width;
+          tooltipHeight = size.height;
+        }
+      }}
+    />
   {/if}
 
   <!-- Left-Click Searchable AF Popover -->

@@ -45,9 +45,19 @@
     onAngle,
   }: Props = $props();
 
+  interface TetherLine {
+    key: string;
+    name: string;
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+  }
+
   let dragTarget: Element | null = null;
   let dragPointerId = 0;
   let draggingName = $state<string | null>(null);
+  let tethers = $state<TetherLine[]>([]);
 
   /** Draw at the canonical package angle aligned with displayed package and overlay rotations. */
   function pointFor(preference: PinPlacementPreference): { x: number; y: number } {
@@ -63,6 +73,50 @@
       y: centerY - Math.sin(radians) * ringRadius,
     };
   }
+
+  function measureTethers(): TetherLine[] {
+    if (!stageEl) return [];
+    const stageRect = stageEl.getBoundingClientRect();
+    const lines: TetherLine[] = [];
+    for (const indicator of indicators) {
+      if (!indicator.preference?.enabled || indicator.claimed.length === 0) continue;
+      const bubble = pointFor(indicator.preference);
+      for (const pos of indicator.claimed) {
+        const pinEl = stageEl.querySelector(`[data-pin-pos="${CSS.escape(pos)}"]`);
+        if (!pinEl) continue;
+        const targetEl = pinEl.querySelector('[data-pin-bounds]') ?? pinEl;
+        const rect = targetEl.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) continue;
+        lines.push({
+          key: `${indicator.name}:${pos}`,
+          name: indicator.name,
+          x1: bubble.x,
+          y1: bubble.y,
+          x2: rect.left + rect.width / 2 - stageRect.left,
+          y2: rect.top + rect.height / 2 - stageRect.top,
+        });
+      }
+    }
+    return lines;
+  }
+
+  $effect(() => {
+    // Track layout, rotation, and assignment changes before measuring DOM centers.
+    void stageEl;
+    void indicators;
+    void centerX;
+    void centerY;
+    void radii;
+    void packageRotation;
+    void overlayRotation;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) tethers = measureTethers();
+    });
+    return () => {
+      cancelled = true;
+    };
+  });
 
   /** Convert a pointer position back to a canonical package-coordinate angle. */
   function angleFromEvent(event: PointerEvent): number {
@@ -180,6 +234,21 @@
         {PLACEMENT_RING_LABELS[ring]}
       </text>
     {/each}
+
+    <g class="pointer-events-none" data-placement-tethers>
+      {#each tethers as tether (tether.key)}
+        <line
+          x1={tether.x1}
+          y1={tether.y1}
+          x2={tether.x2}
+          y2={tether.y2}
+          class="stroke-current text-info"
+          stroke-dasharray="3 3"
+          stroke-width={selected === tether.name ? 1.5 : 1}
+          opacity={selected === tether.name ? 0.75 : 0.3}
+        />
+      {/each}
+    </g>
 
     {#each indicators as indicator (indicator.name)}
       {#if indicator.preference?.enabled}

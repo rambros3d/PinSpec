@@ -488,6 +488,30 @@ class WorkspaceStore {
     this.commit(next);
   }
 
+  /**
+   * Rotate every enabled placement bubble 90 degrees clockwise in canonical
+   * package space, clear any display-only overlay offset, and reallocate
+   * unlocked pins in one undoable history entry.
+   */
+  rotatePlacementsClockwise(): void {
+    const placement = this.state.placement;
+    if (!placement) return;
+    const hasEnabled = Object.values(placement).some((pref) => pref?.enabled);
+    if (!hasEnabled) return;
+    const next = cloneWorkspaceState(this.state);
+    if (!next.placement) return;
+    for (const [peripheral, pref] of Object.entries(next.placement)) {
+      if (!pref?.enabled) continue;
+      next.placement[peripheral] = {
+        ...pref,
+        angle: normalizeAngle(pref.angle - 90),
+      };
+    }
+    delete next.placementOverlayRotation;
+    const result = this.chip ? reallocatePlacementOrdered(this.chip, next) : next;
+    this.commit(result);
+  }
+
   enterRemapMode(pos: string): void {
     if (!this.chip) return;
     const asgn = this.state.assignments[pos];

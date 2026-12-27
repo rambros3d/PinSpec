@@ -467,29 +467,201 @@ export function rankMatrixAlternates(
   return candidates.slice(0, MATRIX_ALTERNATE_CAP);
 }
 
+const PRIORITY_SYSTEM_NAMES = new Set(['SYS', 'DEBUG', 'SDI', 'RCC', 'OSC', 'USB']);
+
+/** True when a peripheral is USB, OSC/RCC, or SWD/debug. */
+export function isPrioritySystemPeripheral(chip: ChipData | undefined, name: string): boolean {
+  if (chip?.peripherals[name]?.kind === 'usb') return true;
+  if (PRIORITY_SYSTEM_NAMES.has(name)) return true;
+  return /^USB($|_|\d)/i.test(name);
+}
+
+/** True when a peripheral currently holds an assignment or an active mode. */
+export function isSystemPeripheralActive(
+  state: Pick<WorkspaceState, 'assignments' | 'peripheralModes'>,
+  name: string,
+): boolean {
+  const mode = state.peripheralModes[name];
+  if (mode !== undefined && mode !== 'disabled') return true;
+  return Object.values(state.assignments).some((asgn) => asgn.peripheral === name);
+}
+
+const DEBUG_PERIPHERAL_NAMES = new Set(['SYS', 'DEBUG', 'SDI']);
+const DEBUG_SIGNAL_PATTERN = /SWDIO|SWCLK|SWD|JTMS|JTCK|SWIO/;
+
+/** True when any debug (SWD/JTAG) peripheral or signal is currently active or assigned. */
+export function isDebugRoleActive(
+  state: Pick<WorkspaceState, 'assignments' | 'peripheralModes'>,
+): boolean {
+  for (const name of DEBUG_PERIPHERAL_NAMES) {
+    const mode = state.peripheralModes[name];
+    if (mode !== undefined && mode !== 'disabled') return true;
+  }
+  return Object.values(state.assignments).some(
+    (asgn) => DEBUG_PERIPHERAL_NAMES.has(asgn.peripheral) && DEBUG_SIGNAL_PATTERN.test(asgn.signal),
+  );
+}
+
+/** True when any external clock (OSC_IN/OSC_OUT) role is currently active or assigned. */
+export function isClockRoleActive(
+  state: Pick<WorkspaceState, 'assignments' | 'peripheralModes'>,
+): boolean {
+  for (const name of ['RCC', 'OSC']) {
+    const mode = state.peripheralModes[name];
+    if (mode !== undefined && mode !== 'disabled') return true;
+  }
+  return Object.values(state.assignments).some(
+    (asgn) => asgn.signal === 'OSC_IN' || asgn.signal === 'OSC_OUT',
+  );
+}
+
+/** True when a specific USB peripheral is currently configured or assigned. */
+export function isUsbPeripheralActive(
+  state: Pick<WorkspaceState, 'assignments' | 'peripheralModes'>,
+  usbPeripheral: string,
+): boolean {
+  return isSystemPeripheralActive(state, usbPeripheral);
+}
+
+/** Reason a physically closer supporting pin was skipped by placement allocation. */
+export interface SkippedCloserPin {
+  signal: string;
+  assignedPos: string;
+  assignedPinName: string;
+  skippedPos: string;
+  skippedPinName: string;
+  reason: string;
+}
+
 /**
- * Stable peripheral order for placement-driven allocation: enabled high-ring
- * preferences first, then medium, then low; unconfigured peripherals keep
- * their original relative order at the end. When `priorityPeripheral` is
- * provided, it sorts ahead of other peripherals within the same ring without
- * violating strict inter-ring priority.
+ * Inspect an enabled placement bubble's final assignments and report the
+ * closest physically nearer supporting pin skipped for each signal (if any).
+ * Pure helper with zero DOM or Svelte dependencies.
+ */
+export function findSkippedCloserPins(
+  chip: ChipData,
+  state: WorkspaceState,
+  peripheral: string,
+  sharedGeometry?: PinGeometryMap,
+): SkippedCloserPin[] {
+  const preference = state.placement?.[peripheral];
+  if (!preference?.enabled) return [];
+
+  const geometry = sharedGeometry ?? buildPinGeometryMap(chip);
+  const bubble = placementBubblePoint(preference, geometry);
+  const pinByPos = new Map(chip.pins.map((p) => [p.pos, p]));
+
+  const distFor = (pos: string): number => {
+    const g = geometry.byPos.get(pos);
+    return Math.hypot((g?.x ?? 0) - bubble.x, (g?.y ?? 0) - bubble.y);
+  };
+
+  const debugActive = isDebugRoleActive(state);
+  const clockActive = isClockRoleActive(state);
+
+  const skipped: SkippedCloserPin[] = [];
+  for (const [assignedPos, asgn] of Object.entries(state.assignments)) {
+    if (asgn.peripheral !== peripheral) continue;
+    if (state.locked[assignedPos]) continue;
+
+    const assignedPin = pinByPos.get(assignedPos);
+    if (!assignedPin) continue;
+    const assignedDist = distFor(assignedPos);
+
+    let best: { pin: PinInfo; dist: number; reason: string } | null = null;
+    for (const candidate of chip.pins) {
+      if (candidate.type !== 'io' || candidate.pos === assignedPos) continue;
+      const supports = candidate.signals.some(
+        (s) => s.peripheral === peripheral && s.signal === asgn.signal,
+      );
+      if (!supports) continue;
+
+      const dist = distFor(candidate.pos);
+      if (!(dist < assignedDist - 1e-6)) continue;
+
+      let reason = 'better combined fit';
+      if (state.locked[candidate.pos]) {
+        reason = 'locked';
+      } else if (state.assignments[candidate.pos]) {
+        const owner = state.assignments[candidate.pos];
+        reason = `assigned to ${owner.peripheral}`;
+      } else if (
+        debugActive &&
+        !DEBUG_PERIPHERAL_NAMES.has(peripheral) &&
+        (candidate.tags?.includes('debug-swd') ||
+          candidate.tags?.includes('debug-sdi') ||
+          candidate.signals.some(
+            (s) =>
+              DEBUG_PERIPHERAL_NAMES.has(s.peripheral) && DEBUG_SIGNAL_PATTERN.test(s.signal),
+          ))
+      ) {
+        reason = 'reserved for SWD';
+      } else if (
+        clockActive &&
+        peripheral !== 'RCC' &&
+        peripheral !== 'OSC' &&
+        candidate.signals.some((s) => s.signal === 'OSC_IN' || s.signal === 'OSC_OUT')
+      ) {
+        reason = 'reserved for OSC';
+      } else if (
+        candidate.signals.some(
+          (s) =>
+            chip.peripherals[s.peripheral]?.kind === 'usb' &&
+            (s.signal.includes('DM') || s.signal.includes('DP')) &&
+            s.peripheral !== peripheral &&
+            isUsbPeripheralActive(state, s.peripheral),
+        )
+      ) {
+        reason = 'reserved for USB';
+      }
+
+      if (!best || dist < best.dist) {
+        best = { pin: candidate, dist, reason };
+      }
+    }
+
+    if (best) {
+      skipped.push({
+        signal: asgn.signal,
+        assignedPos,
+        assignedPinName: assignedPin.name,
+        skippedPos: best.pin.pos,
+        skippedPinName: best.pin.name,
+        reason: best.reason,
+      });
+    }
+  }
+
+  return skipped.sort((a, b) => a.signal.localeCompare(b.signal, undefined, { numeric: true }));
+}
+
+/**
+ * Stable peripheral order for placement-driven allocation: active USB, OSC, and
+ * SWD peripherals always run first (rank -1), then enabled high-ring
+ * preferences, medium, low, and unplaced peripherals in original order. When
+ * `priorityPeripheral` is provided, it sorts ahead of peers in the same rank
+ * without violating strict inter-rank priority.
  */
 export function orderPeripheralsByPlacement(
   peripherals: readonly string[],
   state: WorkspaceState,
   priorityPeripheral?: string,
+  chip?: ChipData,
 ): string[] {
   const { preferences } = normalizePlacement(state);
   const originalIndex = new Map(peripherals.map((name, index) => [name, index]));
+  const rankFor = (name: string): number => {
+    if (isPrioritySystemPeripheral(chip, name) && isSystemPeripheralActive(state, name)) {
+      return -1;
+    }
+    const pref = preferences[name];
+    return pref?.enabled
+      ? PLACEMENT_RING_RANK[normalizePlacementRing(pref.ring) ?? 'low']
+      : Number.MAX_SAFE_INTEGER;
+  };
   return [...peripherals].sort((a, b) => {
-    const pa = preferences[a];
-    const pb = preferences[b];
-    const ra = pa?.enabled
-      ? PLACEMENT_RING_RANK[normalizePlacementRing(pa.ring) ?? 'low']
-      : Number.MAX_SAFE_INTEGER;
-    const rb = pb?.enabled
-      ? PLACEMENT_RING_RANK[normalizePlacementRing(pb.ring) ?? 'low']
-      : Number.MAX_SAFE_INTEGER;
+    const ra = rankFor(a);
+    const rb = rankFor(b);
     if (ra !== rb) return ra - rb;
     if (priorityPeripheral) {
       if (a === priorityPeripheral && b !== priorityPeripheral) return -1;

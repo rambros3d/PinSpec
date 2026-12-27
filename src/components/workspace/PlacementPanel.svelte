@@ -3,13 +3,16 @@
    * Placement tab body in the right summary drawer and portrait dock. Lists
    * only configured peripherals and toggles their placement bubble. Angle and
    * ring are adjusted by dragging bubbles on the canvas rings; the header
-   * rotates those bubbles relative to the IC without rotating the package.
+   * rotates enabled bubbles 90 degrees clockwise relative to the IC and
+   * reallocates unlocked pins.
    */
   import RotateCw from '@solar-icons/svelte/bold-duotone/rotate-clockwise';
   import {
+    buildPinGeometryMap,
     configuredPeripheralNames,
-    normalizeAngle,
+    findSkippedCloserPins,
     normalizePlacement,
+    type SkippedCloserPin,
   } from '../../core/placement';
   import { classifyPlacementEligibility } from '../../core/placement-eligibility';
   import type {
@@ -31,6 +34,7 @@
   let { chip, peripheralStatus, peripheralModes, assignments, locked }: Props = $props();
 
   const preferences = $derived(normalizePlacement(workspaceStore.state).preferences);
+  const geometry = $derived(buildPinGeometryMap(chip));
   // Ineligible rows are hidden; their stored preferences are left untouched so
   // they reappear when a pin becomes movable again.
   const eligibleRows = $derived(
@@ -41,12 +45,30 @@
       configuredPeripheralNames(chip, peripheralStatus, peripheralModes, assignments),
     ).filter((row) => row.status !== 'ineligible'),
   );
-  const overlayRotation = $derived(
-    normalizeAngle(workspaceStore.state.placementOverlayRotation ?? 0),
-  );
   const rotationEnabled = $derived(
     eligibleRows.some((row) => Boolean(preferences[row.name]?.enabled)),
   );
+  const skippedByPeripheral = $derived.by(() => {
+    const map: Record<string, SkippedCloserPin[]> = {};
+    for (const row of eligibleRows) {
+      if (!preferences[row.name]?.enabled) continue;
+      const items = findSkippedCloserPins(chip, workspaceStore.state, row.name, geometry);
+      if (items.length > 0) map[row.name] = items;
+    }
+    return map;
+  });
+
+  function skippedSummary(items: SkippedCloserPin[]): string {
+    const first = items[0];
+    const suffix = items.length > 1 ? ` +${items.length - 1} more` : '';
+    return `${first.skippedPinName} skipped (${first.reason})${suffix}`;
+  }
+
+  function skippedTooltip(items: SkippedCloserPin[]): string {
+    return items
+      .map((item) => `${item.signal}: ${item.skippedPinName} skipped (${item.reason}); assigned ${item.assignedPinName}`)
+      .join('\n');
+  }
 
   function toggleBubble(name: string, enabled: boolean): void {
     workspaceStore.setPlacement(
@@ -62,12 +84,12 @@
     <span class="font-medium text-foreground">Placement bubbles</span>
     <button
       type="button"
-      onclick={() => workspaceStore.setPlacementOverlayRotation(overlayRotation + 90)}
+      onclick={() => workspaceStore.rotatePlacementsClockwise()}
       disabled={!rotationEnabled}
       title={rotationEnabled
-        ? 'Rotate placement bubbles 90 degrees relative to the IC; the package rotation is unchanged'
+        ? 'Rotate enabled placement bubbles 90 degrees clockwise relative to the IC and reallocate unlocked pins'
         : 'Enable a placement bubble to rotate bubbles relative to the IC'}
-      aria-label="Rotate placements 90 degrees relative to the IC; the package rotation is unchanged"
+      aria-label="Rotate placements 90 degrees clockwise relative to the IC and reallocate unlocked pins"
       class="btn btn-ghost btn-sm gap-1"
     >
       <RotateCw class="size-3.5" />
@@ -90,13 +112,24 @@
   {:else}
     <div class="card card-border bg-base-100 divide-y divide-base-300">
       {#each eligibleRows as row (row.name)}
+        {@const skipped = skippedByPeripheral[row.name]}
         <label
           class="flex items-center justify-between gap-2 p-2.5 {row.status === 'locked-only'
             ? 'opacity-60 cursor-not-allowed'
             : 'cursor-pointer'}"
           title={row.status === 'locked-only' ? row.reason : undefined}
         >
-          <span class="font-mono text-foreground truncate">{row.name}</span>
+          <span class="min-w-0 flex-1 space-y-0.5">
+            <span class="block font-mono text-foreground truncate">{row.name}</span>
+            {#if skipped}
+              <span
+                class="block text-[10px] text-base-content/65 truncate"
+                title={skippedTooltip(skipped)}
+              >
+                {skippedSummary(skipped)}
+              </span>
+            {/if}
+          </span>
           <input
             type="checkbox"
             checked={Boolean(preferences[row.name]?.enabled)}

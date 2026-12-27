@@ -14,6 +14,7 @@ import {
   canonicalPinPlacementPreference,
   configuredPeripheralNames,
   displayAngleForPlacement,
+  findSkippedCloserPins,
   placementBubblePoint,
   measuredSafeRadius,
   normalizeAngle,
@@ -793,9 +794,13 @@ describe('placement overlay wiring', () => {
       'utf8',
     );
     expect(panel).toContain('Rotate placements');
-    expect(panel).toContain('setPlacementOverlayRotation(overlayRotation + 90)');
+    expect(panel).toContain('rotatePlacementsClockwise()');
     expect(panel).toContain('disabled={!rotationEnabled}');
     expect(panel).toContain('relative to the IC');
+    expect(panel).toContain('findSkippedCloserPins');
+    expect(overlay).toContain('data-placement-tethers');
+    expect(overlay).toContain('data-pin-bounds');
+    expect(overlay).toContain('stroke-dasharray="3 3"');
   });
 
   it('draws fine dotted rings with unchanged handles and pin input passthrough', () => {
@@ -890,7 +895,7 @@ describe('placement tab activation', () => {
       'utf8',
     );
     expect(panel).not.toContain('setPlacementOverlayVisible');
-    expect(panel).toContain('setPlacementOverlayRotation(overlayRotation + 90)');
+    expect(panel).toContain('rotatePlacementsClockwise()');
     expect(store).not.toContain('setPlacementOverlayVisible');
     expect(store).not.toContain('next.placementOverlayVisible');
   });
@@ -1121,6 +1126,15 @@ describe('placement overlay interaction refresh', () => {
       state: WorkspaceState;
     }>;
     expect(sessions[0].state.placementOverlayRotation).toBe(90);
+
+    // Rotate placements rotates stored canonical angles 90° clockwise, clears
+    // display-only overlay offset, reallocates unlocked pins, and is one undo step.
+    workspaceStore.rotatePlacementsClockwise();
+    expect(workspaceStore.state.placement?.SPI1?.angle).toBe(normalizeAngle(10 - 90));
+    expect(workspaceStore.state.placementOverlayRotation).toBeUndefined();
+    workspaceStore.undo();
+    expect(workspaceStore.state.placement?.SPI1?.angle).toBe(10);
+    expect(workspaceStore.state.placementOverlayRotation).toBe(90);
     vi.unstubAllGlobals();
   });
 
@@ -1727,7 +1741,7 @@ describe('distance-first scoring, geometry parity, rotation alignment, and displ
     expect(reallocated.assignments['6']).toBeUndefined();
   });
 
-  it('continues to protect debug, clock, and USB pins when a clean alternate exists', () => {
+  it('overrides unassigned debug, clock, and USB pins for active bubbles while keeping active USB/OSC/SWD first', () => {
     const protectedChip = fixtureChip({
       id: 'PROTECTED8',
       package: { name: 'LQFP8', kind: 'perimeter', pinCount: 8, sides: [2, 2, 2, 2] },
@@ -1775,7 +1789,7 @@ describe('distance-first scoring, geometry parity, rotation alignment, and displ
     });
 
     const geometry = buildPinGeometryMap(protectedChip);
-    const state: WorkspaceState = {
+    const unassignedState: WorkspaceState = {
       ...createEmptyWorkspace(protectedChip.id),
       assignments: {
         '5': { peripheral: 'SPI1', signal: 'SCK', af: 5 },
@@ -1786,13 +1800,64 @@ describe('distance-first scoring, geometry parity, rotation alignment, and displ
         SPI1: { angle: geometry.byPos.get('2')!.angle, ring: 'high', enabled: true },
       },
     };
-    const next = reallocatePeripheralPlacement(protectedChip, state, 'SPI1');
-    expect(next.assignments['5']?.signal).toBe('SCK');
-    expect(next.assignments['6']?.signal).toBe('MISO');
-    expect(next.assignments['7']?.signal).toBe('MOSI');
-    expect(next.assignments['2']).toBeUndefined();
-    expect(next.assignments['3']).toBeUndefined();
-    expect(next.assignments['4']).toBeUndefined();
+    const overridden = reallocatePeripheralPlacement(protectedChip, unassignedState, 'SPI1');
+    expect(overridden.assignments['2']?.signal).toBe('SCK');
+    expect(overridden.assignments['3']?.signal).toBe('MISO');
+    expect(overridden.assignments['4']?.signal).toBe('MOSI');
+
+    // When USB/OSC/SWD are active/assigned, they rank ahead of high-ring bubbles
+    // and their pins remain protected.
+    const activeSystemState: WorkspaceState = {
+      ...unassignedState,
+      peripheralModes: { SYS: 'swd', RCC: 'hse_crystal', USB: 'device_fs' },
+      assignments: {
+        ...unassignedState.assignments,
+        '2': { peripheral: 'SYS', signal: 'SWDIO', af: 0 },
+        '3': { peripheral: 'RCC', signal: 'OSC_IN', af: null },
+        '4': { peripheral: 'USB', signal: 'DM', af: 10 },
+      },
+    };
+    expect(
+      orderPeripheralsByPlacement(['SPI1', 'USB', 'RCC', 'SYS'], activeSystemState, 'SPI1', protectedChip),
+    ).toEqual(['USB', 'RCC', 'SYS', 'SPI1']);
+
+    const protectedResult = reallocatePeripheralPlacement(protectedChip, activeSystemState, 'SPI1');
+    expect(protectedResult.assignments['2']?.peripheral).toBe('SYS');
+    expect(protectedResult.assignments['3']?.peripheral).toBe('RCC');
+    expect(protectedResult.assignments['4']?.peripheral).toBe('USB');
+    expect(protectedResult.assignments['5']?.signal).toBe('SCK');
+    expect(protectedResult.assignments['6']?.signal).toBe('MISO');
+    expect(protectedResult.assignments['7']?.signal).toBe('MOSI');
+
+    // Active-mode USB/OSC/SWD pins are reported with specific reservation reasons even before pin assignment.
+    const reservedOnlyState: WorkspaceState = {
+      ...unassignedState,
+      peripheralModes: { SYS: 'swd', RCC: 'hse_crystal', USB: 'device_fs' },
+    };
+    const reservedResult = reallocatePeripheralPlacement(protectedChip, reservedOnlyState, 'SPI1');
+    expect(reservedResult.assignments['5']?.signal).toBe('SCK');
+    expect(reservedResult.assignments['6']?.signal).toBe('MISO');
+    expect(reservedResult.assignments['7']?.signal).toBe('MOSI');
+    const skippedReserved = findSkippedCloserPins(protectedChip, reservedResult, 'SPI1', geometry);
+    expect(skippedReserved.find((s) => s.signal === 'SCK')?.reason).toBe('reserved for SWD');
+    expect(skippedReserved.find((s) => s.signal === 'MISO')?.reason).toBe('reserved for OSC');
+    expect(skippedReserved.find((s) => s.signal === 'MOSI')?.reason).toBe('reserved for USB');
+
+    // Locked and assigned closer pins report distinct reasons.
+    const lockedState: WorkspaceState = {
+      ...unassignedState,
+      locked: { '2': true },
+      assignments: {
+        '5': { peripheral: 'SPI1', signal: 'SCK', af: 5 },
+        '6': { peripheral: 'SPI1', signal: 'MISO', af: 5 },
+        '7': { peripheral: 'SPI1', signal: 'MOSI', af: 5 },
+        '3': { peripheral: 'TIM1', signal: 'CH1', af: 1 },
+      },
+    };
+    const skippedLocked = findSkippedCloserPins(protectedChip, lockedState, 'SPI1', geometry);
+    expect(skippedLocked.find((s) => s.signal === 'SCK')?.reason).toBe('locked');
+    expect(skippedLocked.find((s) => s.signal === 'MISO')?.reason).toBe('assigned to TIM1');
+    expect(skippedLocked.find((s) => s.signal === 'MOSI')?.reason).toBe('better combined fit');
   });
 
   it('sorts perimeter pins by physical position and maps alphanumeric BGA grids by row/col', () => {

@@ -414,7 +414,7 @@ describe('placement overlay Escape and keyboard focus', () => {
     expect(panel).not.toContain('Claimed:');
     expect(panel).toContain('Rotate placements');
     expect(panel).toContain('disabled={!rotationEnabled}');
-    expect(panel).toContain('setPlacementOverlayRotation(overlayRotation + 90)');
+    expect(panel).toContain('rotatePlacementsClockwise()');
   });
 });
 

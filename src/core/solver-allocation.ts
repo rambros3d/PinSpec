@@ -678,7 +678,7 @@ export function reallocatePlacementOrdered(
     if (!priorByKey.has(key)) priorByKey.set(key, prior);
   }
 
-  for (const peripheral of orderPeripheralsByPlacement(names, state, priorityPeripheral)) {
+  for (const peripheral of orderPeripheralsByPlacement(names, state, priorityPeripheral, chip)) {
     const allSignals = Array.from(signalsByPeripheral.get(peripheral) ?? []);
     if (allSignals.length === 0) continue;
     const pref = state.placement?.[peripheral];

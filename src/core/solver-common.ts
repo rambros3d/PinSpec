@@ -5,6 +5,9 @@
  */
 
 import {
+  isClockRoleActive,
+  isDebugRoleActive,
+  isUsbPeripheralActive,
   placementAffinityForPin,
   type PlacementAffinityContext,
 } from './placement';
@@ -201,16 +204,27 @@ export function computePinScarcityScore(
 ): number {
   let score = 0;
 
-  // Strongly preserve debug pins unless allocating a debug peripheral
+  const preference = affinity ? affinity.preference : state.placement?.[targetPeripheral];
+  const placementEnabled = Boolean(preference?.enabled);
+  const protectDebug = !placementEnabled || isDebugRoleActive(state);
+  const protectClock = !placementEnabled || isClockRoleActive(state);
+
+  // Preserve debug pins by default, or whenever SWD/debug is assigned/enabled
   if (
+    protectDebug &&
     !DEBUG_PERIPHERALS.has(targetPeripheral) &&
     isDebugPin(pin) !== null
   ) {
     score += 120;
   }
 
-  // Strongly preserve clock pins unless allocating a clock peripheral
-  if (targetPeripheral !== 'RCC' && targetPeripheral !== 'OSC' && clockRoleForPin(pin) !== null) {
+  // Preserve clock pins by default, or whenever OSC/RCC is assigned/enabled
+  if (
+    protectClock &&
+    targetPeripheral !== 'RCC' &&
+    targetPeripheral !== 'OSC' &&
+    clockRoleForPin(pin) !== null
+  ) {
     score += 90;
   }
 
@@ -231,8 +245,12 @@ export function computePinScarcityScore(
     const pInfo = chip.peripherals[sig.peripheral];
     const alternatives = signalPinCounts.get(key) ?? 1;
 
-    // Preserve scarce USB DM/DP pins even when placement affinity is active
-    if (pInfo?.kind === 'usb' && (sig.signal.includes('DM') || sig.signal.includes('DP'))) {
+    // Preserve USB DM/DP pins by default, or whenever that USB peripheral is assigned/enabled
+    if (
+      pInfo?.kind === 'usb' &&
+      (sig.signal.includes('DM') || sig.signal.includes('DP')) &&
+      (!placementEnabled || isUsbPeripheralActive(state, sig.peripheral))
+    ) {
       score += 65;
     } else if (alternatives === 1) {
       // Unique pin for an unallocated peripheral signal
@@ -247,8 +265,6 @@ export function computePinScarcityScore(
   // Minor tie-breaker favoring fewer total alternate functions
   ordinaryScarcity += pin.signals.length * 0.5;
 
-  const preference = affinity ? affinity.preference : state.placement?.[targetPeripheral];
-  const placementEnabled = Boolean(preference?.enabled);
   // When a placement bubble is active, distance leads and ordinary alternate-function
   // scarcity acts only as a tie-breaker so nearby pins are not overridden by unrelated
   // alternate functions. Disabled placement keeps full scarcity weight (byte-identical).

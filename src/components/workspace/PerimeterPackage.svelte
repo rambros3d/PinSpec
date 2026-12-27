@@ -89,7 +89,7 @@
       Math.floor(chip.pins.length / 4),
     ];
     const sides =
-      twoSidedPackage && (declaredSides[1] > 0 || declaredSides[2] > 0)
+      twoSidedPackage && (declaredSides[1] > 0 || declaredSides[3] > 0)
         ? [Math.ceil(chip.pins.length / 2), 0, Math.floor(chip.pins.length / 2), 0]
         : declaredSides;
     const [leftCount, bottomCount, rightCount, topCount] = sides;

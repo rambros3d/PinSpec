@@ -349,7 +349,7 @@ describe('focus visibility, motion, and contrast', () => {
 });
 
 describe('workspace icon provenance', () => {
-  it('uses Solar bold duotone icons across workspace surfaces', () => {
+  it('uses Solar bold icons across workspace surfaces', () => {
     for (const rel of [
       'src/components/workspace/ExportModal.svelte',
       'src/components/workspace/McuSwitcherModal.svelte',
@@ -366,13 +366,13 @@ describe('workspace icon provenance', () => {
     ]) {
       const source = readSource(rel);
       expect(source, rel).not.toContain('lucide-svelte');
-      expect(source, rel).toContain('@solar-icons/svelte/bold-duotone/');
+      expect(source, rel).toContain('@solar-icons/svelte/bold/');
     }
     expect(readSource('src/components/workspace/PackageCanvas.svelte')).not.toContain(
-      '@solar-icons/svelte/bold-duotone/target',
+      '@solar-icons/svelte/bold/target',
     );
     expect(readSource('src/components/workspace/PlacementPanel.svelte')).toContain(
-      '@solar-icons/svelte/bold-duotone/rotate-clockwise',
+      '@solar-icons/svelte/bold/rotate-clockwise',
     );
     expect(readSource('src/components/workspace/SummaryDrawer.svelte')).toContain('text-info');
     expect(readSource('src/pages/WorkspacePage.svelte')).not.toContain('lucide-svelte');

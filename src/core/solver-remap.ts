@@ -131,6 +131,97 @@ export function remapPinAssignment(
   return next;
 }
 
+/** Outcome of assigning a signal to a target pin with automatic duplicate swap. */
+export interface AssignPinSwapResult {
+  state: WorkspaceState;
+  applied: boolean;
+  movedFrom: Array<{ pos: string; pinName: string }>;
+  blockedBy?: { pos: string; pinName: string; reason: 'target-locked' | 'source-locked' };
+}
+
+/**
+ * Assign a signal to `targetPos`. Non-GPIO peripheral signals already placed on
+ * other unlocked pins are moved instead of creating duplicate-signal conflicts.
+ * If the target pin or any previous pin holding the signal is locked, state is
+ * returned unchanged with `blockedBy` metadata.
+ */
+export function assignPinWithSwap(
+  chip: ChipData,
+  state: WorkspaceState,
+  targetPos: string,
+  assignment: PinAssignment,
+): AssignPinSwapResult {
+  const targetPin = chip.pins.find((p) => p.pos === targetPos);
+  if (!targetPin || targetPin.type !== 'io') {
+    return { state, applied: false, movedFrom: [] };
+  }
+  if (state.locked[targetPos]) {
+    return {
+      state,
+      applied: false,
+      movedFrom: [],
+      blockedBy: { pos: targetPos, pinName: targetPin.name, reason: 'target-locked' },
+    };
+  }
+  const match = pinSupportsSignal(targetPin, assignment.peripheral, assignment.signal);
+  if (!match) {
+    return { state, applied: false, movedFrom: [] };
+  }
+
+  const pinNameByPos = new Map(chip.pins.map((p) => [p.pos, p.name]));
+  const movedFrom: Array<{ pos: string; pinName: string }> = [];
+
+  if (assignment.peripheral !== 'GPIO') {
+    for (const [pos, existing] of Object.entries(state.assignments)) {
+      if (pos === targetPos) continue;
+      if (existing.peripheral === assignment.peripheral && existing.signal === match.signal) {
+        if (state.locked[pos]) {
+          return {
+            state,
+            applied: false,
+            movedFrom: [],
+            blockedBy: { pos, pinName: pinNameByPos.get(pos) ?? pos, reason: 'source-locked' },
+          };
+        }
+        movedFrom.push({ pos, pinName: pinNameByPos.get(pos) ?? pos });
+      }
+    }
+  }
+
+  const next = cloneWorkspaceState(state);
+  for (const source of movedFrom) {
+    delete next.assignments[source.pos];
+  }
+  next.assignments[targetPos] = {
+    ...assignment,
+    ...match,
+    peripheral: assignment.peripheral,
+    signal: match.signal,
+    af: match.af,
+  };
+
+  if (
+    movedFrom.length > 0 &&
+    getChipMuxModel(chip) === 'remap-group' &&
+    match.remapId !== undefined
+  ) {
+    next.activeRemaps = { ...(next.activeRemaps ?? {}), [assignment.peripheral]: match.remapId };
+  }
+
+  // Move the custom label only when the target pin is unlabeled and there is a
+  // single labeled source pin so existing target labels are never overwritten.
+  if (movedFrom.length > 0 && !next.labels[targetPos]) {
+    const labeledSources = movedFrom.filter((source) => Boolean(next.labels[source.pos]));
+    if (labeledSources.length === 1) {
+      const only = labeledSources[0];
+      next.labels[targetPos] = next.labels[only.pos];
+      delete next.labels[only.pos];
+    }
+  }
+
+  return { state: next, applied: true, movedFrom };
+}
+
 /** Result of an atomic remap-group switch; state is unchanged when blocked. */
 export interface RemapGroupResult {
   state: WorkspaceState;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import X from '@solar-icons/svelte/bold-duotone/close';
+  import X from '@solar-icons/svelte/bold/close';
   import { SHORTCUTS } from '../../data/provenance';
   import Dialog from '../shell/Dialog.svelte';
 

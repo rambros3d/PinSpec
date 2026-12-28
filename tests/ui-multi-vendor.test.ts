@@ -331,7 +331,7 @@ describe('generated module identity and discovery tags', () => {
     expect(readSource('src/components/workspace/McuSwitcherModal.svelte')).toContain('vendorFilter');
   });
 
-  it('uses Solar bold duotone imports in vendor UI surfaces', () => {
+  it('uses Solar bold imports in vendor UI surfaces', () => {
     for (const rel of [
       'src/pages/CatalogPage.svelte',
       'src/pages/ProjectsPage.svelte',
@@ -342,10 +342,10 @@ describe('generated module identity and discovery tags', () => {
     ]) {
       const source = readSource(rel);
       expect(source, rel).not.toContain('lucide-svelte');
-      expect(source, rel).toContain('@solar-icons/svelte/bold-duotone/');
+      expect(source, rel).toContain('@solar-icons/svelte/bold/');
     }
     expect(readSource('src/pages/CatalogPage.svelte')).toContain(
-      '@solar-icons/svelte/bold-duotone/cpu',
+      '@solar-icons/svelte/bold/cpu',
     );
   });
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Check from '@solar-icons/svelte/bold-duotone/check';
+  import Check from '@solar-icons/svelte/bold/check';
   import {
     formatMuxLabel,
     type MuxModel,

@@ -1,10 +1,10 @@
 <script lang="ts">
-  import AltArrowDown from '@solar-icons/svelte/bold-duotone/alt-arrow-down';
-  import AltArrowRight from '@solar-icons/svelte/bold-duotone/alt-arrow-right';
-  import AltArrowUp from '@solar-icons/svelte/bold-duotone/alt-arrow-up';
-  import Cpu from '@solar-icons/svelte/bold-duotone/cpu';
-  import Search from '@solar-icons/svelte/bold-duotone/magnifier';
-  import X from '@solar-icons/svelte/bold-duotone/close';
+  import AltArrowDown from '@solar-icons/svelte/bold/alt-arrow-down';
+  import AltArrowRight from '@solar-icons/svelte/bold/alt-arrow-right';
+  import AltArrowUp from '@solar-icons/svelte/bold/alt-arrow-up';
+  import Cpu from '@solar-icons/svelte/bold/cpu';
+  import Search from '@solar-icons/svelte/bold/magnifier';
+  import X from '@solar-icons/svelte/bold/close';
   import { onMount } from 'svelte';
   import CatalogIcThumbnail from '../components/catalog/CatalogIcThumbnail.svelte';
   import {

@@ -189,7 +189,7 @@ describe('daisyUI token integration', () => {
     expect(solarRule).toContain('var(--color-accent)');
   });
 
-  it('uses one verified bold duotone icon package across delivered UI', () => {
+  it('uses one verified bold icon package across delivered UI', () => {
     const srcFiles: string[] = [];
     for (const file of sourceFiles()) {
       if (file.startsWith(path.join(ROOT, 'src'))) srcFiles.push(file);
@@ -202,14 +202,14 @@ describe('daisyUI token integration', () => {
       if (source.includes('lucide-svelte')) offenders.push(file);
       for (const match of source.matchAll(importPattern)) {
         const target = match[1];
-        if (!target.startsWith('bold-duotone/')) {
+        if (!target.startsWith('bold/')) {
           offenders.push(`${path.basename(file)}: ${target}`);
           continue;
         }
-        const slug = target.slice('bold-duotone/'.length);
+        const slug = target.slice('bold/'.length);
         const iconFile = path.join(
           ROOT,
-          'node_modules/@solar-icons/svelte/dist/icons/bold-duotone',
+          'node_modules/@solar-icons/svelte/dist/icons/bold',
           `${slug}.svelte`,
         );
         if (!fs.existsSync(iconFile)) unverified.push(`${path.basename(file)}: ${slug}`);

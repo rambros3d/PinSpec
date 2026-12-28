@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Search from '@solar-icons/svelte/bold-duotone/magnifier';
-  import X from '@solar-icons/svelte/bold-duotone/close';
+  import Search from '@solar-icons/svelte/bold/magnifier';
+  import X from '@solar-icons/svelte/bold/close';
   import { onMount } from 'svelte';
   import Dialog from '../shell/Dialog.svelte';
   import {

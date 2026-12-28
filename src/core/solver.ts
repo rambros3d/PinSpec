@@ -15,12 +15,14 @@ export {
 } from './solver-common';
 export {
   MATRIX_ALTERNATE_LIMIT,
+  assignPinWithSwap,
   findAlternatePins,
   remapPinAssignment,
   applyRemapGroup,
   remapGroupFix,
   findOneHopFixForSignal,
   applyOneHopFix,
+  type AssignPinSwapResult,
   type RemapGroupResult,
 } from './solver-remap';
 export {

@@ -5,7 +5,7 @@
    * 120-240px; the detail column keeps a 260-320px minimum. Placement controls
    * live in the right summary drawer, not in this sidebar.
    */
-  import AltArrowLeft from '@solar-icons/svelte/bold-duotone/alt-arrow-left';
+  import AltArrowLeft from '@solar-icons/svelte/bold/alt-arrow-left';
   import {
     type ChipData,
     type PeripheralStatus,

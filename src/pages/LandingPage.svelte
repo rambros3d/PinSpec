@@ -1,12 +1,12 @@
 <script lang="ts">
-  import AlertCircle from '@solar-icons/svelte/bold-duotone/danger-circle';
-  import ArrowRight from '@solar-icons/svelte/bold-duotone/arrow-right';
-  import CircuitBoard from '@solar-icons/svelte/bold-duotone/cpu';
-  import FileUp from '@solar-icons/svelte/bold-duotone/import';
-  import GitCompare from '@solar-icons/svelte/bold-duotone/git-diff';
-  import Plus from '@solar-icons/svelte/bold-duotone/add';
-  import Upload from '@solar-icons/svelte/bold-duotone/upload';
-  import X from '@solar-icons/svelte/bold-duotone/close';
+  import AlertCircle from '@solar-icons/svelte/bold/danger-circle';
+  import ArrowRight from '@solar-icons/svelte/bold/arrow-right';
+  import CircuitBoard from '@solar-icons/svelte/bold/cpu';
+  import FileUp from '@solar-icons/svelte/bold/import';
+  import GitCompare from '@solar-icons/svelte/bold/git-diff';
+  import Plus from '@solar-icons/svelte/bold/add';
+  import Upload from '@solar-icons/svelte/bold/upload';
+  import X from '@solar-icons/svelte/bold/close';
   import { onMount } from 'svelte';
   import QuickSearchBar from '../components/landing/QuickSearchBar.svelte';
   import RecentSessions from '../components/landing/RecentSessions.svelte';

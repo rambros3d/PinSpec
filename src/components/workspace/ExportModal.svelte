@@ -1,9 +1,9 @@
 <script lang="ts">
-  import Check from '@solar-icons/svelte/bold-duotone/check';
-  import Copy from '@solar-icons/svelte/bold-duotone/copy';
-  import Download from '@solar-icons/svelte/bold-duotone/download';
-  import Upload from '@solar-icons/svelte/bold-duotone/upload';
-  import X from '@solar-icons/svelte/bold-duotone/close';
+  import Check from '@solar-icons/svelte/bold/check';
+  import Copy from '@solar-icons/svelte/bold/copy';
+  import Download from '@solar-icons/svelte/bold/download';
+  import Upload from '@solar-icons/svelte/bold/upload';
+  import X from '@solar-icons/svelte/bold/close';
   import Dialog from '../shell/Dialog.svelte';
   import { exportCHeader } from '../../core/exporters/c-header';
   import { exportCsv } from '../../core/exporters/csv';

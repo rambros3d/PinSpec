@@ -1,11 +1,11 @@
 <script lang="ts">
-  import Info from '@solar-icons/svelte/bold-duotone/info-circle';
-  import Maximize2 from '@solar-icons/svelte/bold-duotone/maximize-square';
-  import Minus from '@solar-icons/svelte/bold-duotone/minus';
-  import Plus from '@solar-icons/svelte/bold-duotone/add';
-  import RotateCw from '@solar-icons/svelte/bold-duotone/rotate-clockwise';
-  import Search from '@solar-icons/svelte/bold-duotone/magnifier';
-  import X from '@solar-icons/svelte/bold-duotone/close';
+  import Info from '@solar-icons/svelte/bold/info-circle';
+  import Maximize2 from '@solar-icons/svelte/bold/maximize-square';
+  import Minus from '@solar-icons/svelte/bold/minus';
+  import Plus from '@solar-icons/svelte/bold/add';
+  import RotateCw from '@solar-icons/svelte/bold/rotate-clockwise';
+  import Search from '@solar-icons/svelte/bold/magnifier';
+  import X from '@solar-icons/svelte/bold/close';
   import { onMount, tick } from 'svelte';
   import {
     fitViewTransform,
@@ -913,6 +913,7 @@
       currentLabel={labels[popover.pin.pos] ?? ''}
       isLocked={Boolean(locked[popover.pin.pos])}
       allAssignments={assignments}
+      allLocked={locked}
       onAssign={(asgn) => onAssign(popover!.pin.pos, asgn)}
       onClear={() => onClear(popover!.pin.pos)}
       onToggleLock={() => onToggleLock(popover!.pin.pos)}

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import Cpu from '@solar-icons/svelte/bold-duotone/cpu';
-  import Search from '@solar-icons/svelte/bold-duotone/magnifier';
-  import X from '@solar-icons/svelte/bold-duotone/close';
+  import Cpu from '@solar-icons/svelte/bold/cpu';
+  import Search from '@solar-icons/svelte/bold/magnifier';
+  import X from '@solar-icons/svelte/bold/close';
   import { onMount } from 'svelte';
   import { catalogStore, searchCatalogEntries } from '../../state/catalog.svelte';
   import Dialog from '../shell/Dialog.svelte';

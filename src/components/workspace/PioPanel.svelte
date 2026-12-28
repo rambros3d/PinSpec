@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Plus from '@solar-icons/svelte/bold-duotone/add';
-  import Trash2 from '@solar-icons/svelte/bold-duotone/trash-bin-trash';
+  import Plus from '@solar-icons/svelte/bold/add';
+  import Trash2 from '@solar-icons/svelte/bold/trash-bin-trash';
   import type { ChipData, DiagnosticItem, PioPinAssignment } from '../../core/types';
   import {
     formatGpioWindow,

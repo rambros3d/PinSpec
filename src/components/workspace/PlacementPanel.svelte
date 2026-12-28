@@ -6,7 +6,7 @@
    * rotates enabled bubbles 90 degrees clockwise relative to the IC and
    * reallocates unlocked pins.
    */
-  import RotateCw from '@solar-icons/svelte/bold-duotone/rotate-clockwise';
+  import RotateCw from '@solar-icons/svelte/bold/rotate-clockwise';
   import {
     buildPinGeometryMap,
     configuredPeripheralNames,

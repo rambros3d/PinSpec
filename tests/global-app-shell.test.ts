@@ -109,7 +109,7 @@ describe('thin global navigation bar', () => {
   });
 
   it('opens About through an accessible info icon without duplicating its content', () => {
-    expect(nav).toContain("import Info from '@solar-icons/svelte/bold-duotone/info-circle'");
+    expect(nav).toContain("import Info from '@solar-icons/svelte/bold/info-circle'");
     expect(nav).toContain('<Info class={iconClass(\'about\')} />');
     expect(nav).toContain('title="About"');
     expect(nav).toContain('aria-label="About"');
@@ -125,7 +125,7 @@ describe('thin global navigation bar', () => {
     expect(nav).toContain('title="PinSpec repository on GitHub"');
     expect(nav).toContain('<svg');
     expect(nav).toContain('aria-hidden="true"');
-    expect(nav).not.toContain('@solar-icons/svelte/bold-duotone/github');
+    expect(nav).not.toContain('@solar-icons/svelte/bold/github');
   });
 
   it('opens the shared help dialog without a route or persisted state', () => {
@@ -308,7 +308,7 @@ describe('workspace action bar', () => {
 });
 
 describe('shell icon provenance and tokens', () => {
-  it('uses Solar bold duotone icons on shell surfaces', () => {
+  it('uses Solar bold icons on shell surfaces', () => {
     for (const rel of [
       'src/components/shell/GlobalNavBar.svelte',
       'src/components/shell/WorkspaceTopBar.svelte',
@@ -316,13 +316,13 @@ describe('shell icon provenance and tokens', () => {
     ]) {
       const source = read(rel);
       expect(source, rel).not.toContain('lucide-svelte');
-      expect(source, rel).toMatch(/from '@solar-icons\/svelte\/bold-duotone\/[a-z0-9-]+'/);
+      expect(source, rel).toMatch(/from '@solar-icons\/svelte\/bold\/[a-z0-9-]+'/);
     }
     const nav = read('src/components/shell/GlobalNavBar.svelte');
-    expect(nav).toContain("import Home from '@solar-icons/svelte/bold-duotone/home'");
+    expect(nav).toContain("import Home from '@solar-icons/svelte/bold/home'");
     const picker = read('src/components/ThemePicker.svelte');
     for (const slug of ['monitor', 'sun', 'moon']) {
-      expect(picker, slug).toContain(`@solar-icons/svelte/bold-duotone/${slug}`);
+      expect(picker, slug).toContain(`@solar-icons/svelte/bold/${slug}`);
     }
   });
 
@@ -331,7 +331,7 @@ describe('shell icon provenance and tokens', () => {
     expect(nav).toContain('function iconClass(id: SectionId): string');
     expect(nav).toContain("activeSection === id ? 'text-info' : 'text-accent'");
     expect(nav).toContain('<Icon class={iconClass(entry.id)} />');
-    expect(nav).toContain("import Keyboard from '@solar-icons/svelte/bold-duotone/keyboard'");
+    expect(nav).toContain("import Keyboard from '@solar-icons/svelte/bold/keyboard'");
     const entryClassFn =
       nav.match(/function entryClass\(id: SectionId\): string \{[\s\S]*?\n  \}/)?.[0] ?? '';
     expect(entryClassFn).toContain('text-base-content/70');

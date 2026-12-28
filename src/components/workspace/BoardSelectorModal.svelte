@@ -1,7 +1,7 @@
 <script lang="ts">
-  import CircuitBoard from '@solar-icons/svelte/bold-duotone/cpu';
-  import Search from '@solar-icons/svelte/bold-duotone/magnifier';
-  import X from '@solar-icons/svelte/bold-duotone/close';
+  import CircuitBoard from '@solar-icons/svelte/bold/cpu';
+  import Search from '@solar-icons/svelte/bold/magnifier';
+  import X from '@solar-icons/svelte/bold/close';
   import type { BoardPreset } from '../../data/boards';
   import Dialog from '../shell/Dialog.svelte';
 

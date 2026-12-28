@@ -1,8 +1,8 @@
 <script lang="ts">
-  import ArrowRight from '@solar-icons/svelte/bold-duotone/arrow-right';
-  import Cpu from '@solar-icons/svelte/bold-duotone/cpu';
-  import Search from '@solar-icons/svelte/bold-duotone/magnifier';
-  import X from '@solar-icons/svelte/bold-duotone/close';
+  import ArrowRight from '@solar-icons/svelte/bold/arrow-right';
+  import Cpu from '@solar-icons/svelte/bold/cpu';
+  import Search from '@solar-icons/svelte/bold/magnifier';
+  import X from '@solar-icons/svelte/bold/close';
   import { onMount } from 'svelte';
   import { catalogStore, searchCatalogEntries } from '../../state/catalog.svelte';
   import { discoveryPreferences } from '../../state/discovery-preferences.svelte';

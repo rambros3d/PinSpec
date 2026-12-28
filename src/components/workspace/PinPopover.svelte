@@ -1,10 +1,10 @@
 <script lang="ts">
-  import Check from '@solar-icons/svelte/bold-duotone/check';
-  import Lock from '@solar-icons/svelte/bold-duotone/lock';
-  import Search from '@solar-icons/svelte/bold-duotone/magnifier';
-  import Trash2 from '@solar-icons/svelte/bold-duotone/trash-bin-trash';
-  import Unlock from '@solar-icons/svelte/bold-duotone/lock-unlocked';
-  import X from '@solar-icons/svelte/bold-duotone/close';
+  import Check from '@solar-icons/svelte/bold/check';
+  import Lock from '@solar-icons/svelte/bold/lock';
+  import Search from '@solar-icons/svelte/bold/magnifier';
+  import Trash2 from '@solar-icons/svelte/bold/trash-bin-trash';
+  import Unlock from '@solar-icons/svelte/bold/lock-unlocked';
+  import X from '@solar-icons/svelte/bold/close';
   import { onMount } from 'svelte';
   import {
     formatMuxLabel,
@@ -27,6 +27,7 @@
     currentLabel?: string;
     isLocked: boolean;
     allAssignments: Record<string, PinAssignment>;
+    allLocked?: Record<string, boolean>;
     /** Reports measured overlay bounds so the canvas can clamp to the viewport. */
     onMeasure?: (size: { width: number; height: number }) => void;
     onAssign: (assignment: PinAssignment) => void;
@@ -44,6 +45,7 @@
     currentLabel = '',
     isLocked,
     allAssignments,
+    allLocked = {},
     onMeasure,
     onAssign,
     onClear,
@@ -79,11 +81,16 @@
 
   // Track which (peripheral, signal) pairs are already assigned on OTHER pins
   const usedElsewhere = $derived.by(() => {
-    const map = new Map<string, string>();
+    const map = new Map<string, { pinName: string; locked: boolean }>();
     const pinMap = new Map(chip.pins.map((p) => [p.pos, p.name]));
     for (const [pos, asgn] of Object.entries(allAssignments)) {
       if (pos === pin.pos || asgn.peripheral === 'GPIO') continue;
-      map.set(`${asgn.peripheral}:${asgn.signal}`, pinMap.get(pos) ?? pos);
+      const key = `${asgn.peripheral}:${asgn.signal}`;
+      const existing = map.get(key);
+      const isPinLocked = Boolean(allLocked[pos]);
+      if (!existing || (!existing.locked && isPinLocked)) {
+        map.set(key, { pinName: pinMap.get(pos) ?? pos, locked: isPinLocked });
+      }
     }
     return map;
   });
@@ -276,7 +283,7 @@
             {@const isActive =
               currentAssignment?.peripheral === sig.peripheral &&
               currentAssignment?.signal === sig.signal}
-            {@const conflictPin = usedElsewhere.get(`${sig.peripheral}:${sig.signal}`)}
+            {@const existingPin = usedElsewhere.get(`${sig.peripheral}:${sig.signal}`)}
             <button
               type="button"
               disabled={isLocked}
@@ -292,10 +299,22 @@
             >
               <span class="font-mono truncate">{sig.peripheral}_{sig.signal}</span>
               <span class="flex items-center gap-1.5 shrink-0 font-mono-tabular text-[11px]">
-                {#if conflictPin}
-                  <span class="text-error" title={`Already assigned on ${conflictPin}`}>
-                    on {conflictPin}
-                  </span>
+                {#if existingPin}
+                  {#if existingPin.locked}
+                    <span
+                      class="text-warning"
+                      title={`Locked on ${existingPin.pinName}; unlock it before moving`}
+                    >
+                      locked on {existingPin.pinName}
+                    </span>
+                  {:else}
+                    <span
+                      class="text-base-content/60"
+                      title={`Will move from ${existingPin.pinName}`}
+                    >
+                      move from {existingPin.pinName}
+                    </span>
+                  {/if}
                 {/if}
                 <span class="text-base-content/60">
                   {formatMuxLabel(sig, muxModel)}

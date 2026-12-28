@@ -1,15 +1,15 @@
 <script lang="ts">
-  import ChevronDown from '@solar-icons/svelte/bold-duotone/alt-arrow-down';
-  import ChevronRight from '@solar-icons/svelte/bold-duotone/alt-arrow-right';
-  import Download from '@solar-icons/svelte/bold-duotone/download';
-  import GitCompare from '@solar-icons/svelte/bold-duotone/git-diff';
-  import MenuDots from '@solar-icons/svelte/bold-duotone/menu-dots';
-  import Pencil from '@solar-icons/svelte/bold-duotone/pen';
-  import Redo2 from '@solar-icons/svelte/bold-duotone/undo-right';
-  import SearchCheck from '@solar-icons/svelte/bold-duotone/magnifier-check';
-  import Share2 from '@solar-icons/svelte/bold-duotone/share';
-  import Trash2 from '@solar-icons/svelte/bold-duotone/trash-bin-trash';
-  import Undo2 from '@solar-icons/svelte/bold-duotone/undo-left';
+  import ChevronDown from '@solar-icons/svelte/bold/alt-arrow-down';
+  import ChevronRight from '@solar-icons/svelte/bold/alt-arrow-right';
+  import Download from '@solar-icons/svelte/bold/download';
+  import GitCompare from '@solar-icons/svelte/bold/git-diff';
+  import MenuDots from '@solar-icons/svelte/bold/menu-dots';
+  import Pencil from '@solar-icons/svelte/bold/pen';
+  import Redo2 from '@solar-icons/svelte/bold/undo-right';
+  import SearchCheck from '@solar-icons/svelte/bold/magnifier-check';
+  import Share2 from '@solar-icons/svelte/bold/share';
+  import Trash2 from '@solar-icons/svelte/bold/trash-bin-trash';
+  import Undo2 from '@solar-icons/svelte/bold/undo-left';
   import { tick } from 'svelte';
   import { shouldShowScrollAffordance } from '../../core/scroll-affordance';
   import { topBarUI } from '../../state/top-bar-ui.svelte';

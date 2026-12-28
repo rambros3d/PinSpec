@@ -1,11 +1,11 @@
 <script lang="ts">
-  import AlertCircle from '@solar-icons/svelte/bold-duotone/danger-circle';
-  import Clock from '@solar-icons/svelte/bold-duotone/clock-circle';
-  import FileUp from '@solar-icons/svelte/bold-duotone/import';
-  import FolderOpen from '@solar-icons/svelte/bold-duotone/folder-open';
-  import Pencil from '@solar-icons/svelte/bold-duotone/pen';
-  import Search from '@solar-icons/svelte/bold-duotone/magnifier';
-  import Trash2 from '@solar-icons/svelte/bold-duotone/trash-bin-trash';
+  import AlertCircle from '@solar-icons/svelte/bold/danger-circle';
+  import Clock from '@solar-icons/svelte/bold/clock-circle';
+  import FileUp from '@solar-icons/svelte/bold/import';
+  import FolderOpen from '@solar-icons/svelte/bold/folder-open';
+  import Pencil from '@solar-icons/svelte/bold/pen';
+  import Search from '@solar-icons/svelte/bold/magnifier';
+  import Trash2 from '@solar-icons/svelte/bold/trash-bin-trash';
   import { tick } from 'svelte';
   import PackageThumbnail from '../components/catalog/PackageThumbnail.svelte';
   import { exportPinoutJson, parsePinoutJson } from '../core/exporters/json';

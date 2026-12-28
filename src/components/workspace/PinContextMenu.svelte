@@ -1,10 +1,10 @@
 <script lang="ts">
-  import ArrowLeftRight from '@solar-icons/svelte/bold-duotone/transfer-horizontal';
-  import Crosshair from '@solar-icons/svelte/bold-duotone/target';
-  import Lock from '@solar-icons/svelte/bold-duotone/lock';
-  import Tag from '@solar-icons/svelte/bold-duotone/tag';
-  import Trash2 from '@solar-icons/svelte/bold-duotone/trash-bin-trash';
-  import Unlock from '@solar-icons/svelte/bold-duotone/lock-unlocked';
+  import ArrowLeftRight from '@solar-icons/svelte/bold/transfer-horizontal';
+  import Crosshair from '@solar-icons/svelte/bold/target';
+  import Lock from '@solar-icons/svelte/bold/lock';
+  import Tag from '@solar-icons/svelte/bold/tag';
+  import Trash2 from '@solar-icons/svelte/bold/trash-bin-trash';
+  import Unlock from '@solar-icons/svelte/bold/lock-unlocked';
   import { onMount } from 'svelte';
   import { formatMuxLabel, getChipMuxModel, type ChipData, type PinAssignment, type PinInfo } from '../../core/types';
   import { deriveExtiLineId } from '../../core/solver';

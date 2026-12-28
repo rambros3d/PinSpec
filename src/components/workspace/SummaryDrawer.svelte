@@ -1,13 +1,13 @@
 <script lang="ts">
-  import AlertTriangle from '@solar-icons/svelte/bold-duotone/danger-triangle';
-  import ArrowUpDown from '@solar-icons/svelte/bold-duotone/sort-vertical';
-  import CheckCircle2 from '@solar-icons/svelte/bold-duotone/check-circle';
-  import Lock from '@solar-icons/svelte/bold-duotone/lock';
-  import Search from '@solar-icons/svelte/bold-duotone/magnifier';
-  import Trash2 from '@solar-icons/svelte/bold-duotone/trash-bin-trash';
-  import Unlock from '@solar-icons/svelte/bold-duotone/lock-unlocked';
-  import Wrench from '@solar-icons/svelte/bold-duotone/wrench';
-  import XCircle from '@solar-icons/svelte/bold-duotone/close-circle';
+  import AlertTriangle from '@solar-icons/svelte/bold/danger-triangle';
+  import ArrowUpDown from '@solar-icons/svelte/bold/sort-vertical';
+  import CheckCircle2 from '@solar-icons/svelte/bold/check-circle';
+  import Lock from '@solar-icons/svelte/bold/lock';
+  import Search from '@solar-icons/svelte/bold/magnifier';
+  import Trash2 from '@solar-icons/svelte/bold/trash-bin-trash';
+  import Unlock from '@solar-icons/svelte/bold/lock-unlocked';
+  import Wrench from '@solar-icons/svelte/bold/wrench';
+  import XCircle from '@solar-icons/svelte/bold/close-circle';
   import {
     formatMuxLabel,
     getChipMuxModel,

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import ArrowRight from '@solar-icons/svelte/bold-duotone/arrow-right';
-  import Clock from '@solar-icons/svelte/bold-duotone/clock-circle';
-  import Trash2 from '@solar-icons/svelte/bold-duotone/trash-bin-trash';
+  import ArrowRight from '@solar-icons/svelte/bold/arrow-right';
+  import Clock from '@solar-icons/svelte/bold/clock-circle';
+  import Trash2 from '@solar-icons/svelte/bold/trash-bin-trash';
   import type { RecentSession } from '../../state/workspace.svelte';
 
   interface Props {

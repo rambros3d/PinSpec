@@ -251,7 +251,7 @@ describe('theme control and persistence boundaries', () => {
       expect(picker).toContain(icon);
     }
     for (const slug of ['monitor', 'sun', 'moon']) {
-      expect(picker, slug).toContain(`@solar-icons/svelte/bold-duotone/${slug}`);
+      expect(picker, slug).toContain(`@solar-icons/svelte/bold/${slug}`);
     }
     expect(picker).not.toContain('lucide-svelte');
     const state = source('src/state/theme.svelte.ts');

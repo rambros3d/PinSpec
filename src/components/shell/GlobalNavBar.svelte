@@ -1,10 +1,10 @@
 <script lang="ts">
-  import CircuitBoard from '@solar-icons/svelte/bold-duotone/cpu';
-  import FolderOpen from '@solar-icons/svelte/bold-duotone/folder-open';
-  import Home from '@solar-icons/svelte/bold-duotone/home';
-  import Info from '@solar-icons/svelte/bold-duotone/info-circle';
-  import Keyboard from '@solar-icons/svelte/bold-duotone/keyboard';
-  import LayoutGrid from '@solar-icons/svelte/bold-duotone/grid-2x2';
+  import CircuitBoard from '@solar-icons/svelte/bold/cpu';
+  import FolderOpen from '@solar-icons/svelte/bold/folder-open';
+  import Home from '@solar-icons/svelte/bold/home';
+  import Info from '@solar-icons/svelte/bold/info-circle';
+  import Keyboard from '@solar-icons/svelte/bold/keyboard';
+  import LayoutGrid from '@solar-icons/svelte/bold/grid-2x2';
   import { router } from '../../state/router.svelte';
   import { topBarUI } from '../../state/top-bar-ui.svelte';
   import { workspaceStore } from '../../state/workspace.svelte';

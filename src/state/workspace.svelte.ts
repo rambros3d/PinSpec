@@ -7,10 +7,10 @@ import {
   allocatePeripheralMode,
   applyOneHopFix,
   applyRemapGroup,
+  assignPinWithSwap,
   createEmptyWorkspace,
   evaluateWorkspace,
   findAlternatePins,
-  pinSupportsSignal,
   reallocatePlacementOrdered,
   remapPinAssignment,
   togglePeripheralSignal,
@@ -285,26 +285,30 @@ class WorkspaceStore {
 
   assignPin(pos: string, assignment: PinAssignment): void {
     if (!this.chip) return;
-    if (this.state.locked[pos]) {
-      this.showToast('Pin is locked. Unlock before reassigning.', 'warning');
+    const result = assignPinWithSwap(this.chip, this.state, pos, assignment);
+    if (!result.applied) {
+      if (result.blockedBy?.reason === 'target-locked') {
+        this.showToast('Pin is locked. Unlock before reassigning.', 'warning');
+      } else if (result.blockedBy?.reason === 'source-locked') {
+        this.showToast(
+          `${assignment.peripheral}_${assignment.signal} is locked on ${result.blockedBy.pinName}. Unlock it before moving.`,
+          'warning',
+        );
+      }
       return;
     }
-    const pin = this.chip.pins.find((p) => p.pos === pos);
-    if (!pin || pin.type !== 'io') return;
 
-    const match = pinSupportsSignal(pin, assignment.peripheral, assignment.signal);
-    if (!match) return;
-
-    const next = cloneWorkspaceState(this.state);
-    next.assignments[pos] = {
-      ...assignment,
-      ...match,
-      peripheral: assignment.peripheral,
-      signal: match.signal,
-      af: match.af,
-    };
     this.remapSourcePos = null;
-    this.commit(next);
+    this.commit(result.state);
+    if (result.movedFrom.length > 0) {
+      const targetPin = this.chip.pins.find((p) => p.pos === pos);
+      const targetName = targetPin?.name ?? pos;
+      const fromNames = result.movedFrom.map((s) => s.pinName).join(', ');
+      this.showToast(
+        `Moved ${assignment.peripheral}_${assignment.signal} from ${fromNames} to ${targetName}.`,
+        'info',
+      );
+    }
   }
 
   clearPin(pos: string): void {

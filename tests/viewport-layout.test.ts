@@ -291,7 +291,7 @@ describe('global bar and modal viewport fit', () => {
     expect(source).toContain('aria-label="More workspace actions"');
     expect(source).toContain('role="menu"');
     expect(source).not.toContain('hidden sm:inline font-bold');
-    expect(source).toContain('@solar-icons/svelte/bold-duotone/pen');
+    expect(source).toContain('@solar-icons/svelte/bold/pen');
     expect(source).not.toContain('lucide-svelte');
     expect(source).toContain("workspaceStore.state.projectName ?? 'Unnamed project'");
     expect(source).toContain('class="ml-auto flex shrink-0 items-center gap-1"');

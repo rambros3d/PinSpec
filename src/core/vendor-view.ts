@@ -9,6 +9,7 @@ import type {
   CatalogMeta,
   PeripheralKind,
   PeripheralStatus,
+  PinSignal,
   PinTag,
   VendorId,
 } from './types';
@@ -142,6 +143,41 @@ export function orderedPinTags(tags: PinTag[] | undefined): PinTag[] {
   if (!tags?.length) return [];
   const unique = new Set(tags);
   return PIN_TAG_ORDER.filter((tag) => unique.has(tag));
+}
+
+/**
+ * Build a collision-proof key for one `PinSignal` entry covering every
+ * distinguishing metadata field. Pass `index` for UI loop keys so duplicate
+ * upstream entries can never trigger Svelte `each_key_duplicate` errors.
+ */
+export function pinSignalKey(sig: PinSignal, index?: number): string {
+  const base = [
+    sig.peripheral,
+    sig.signal,
+    sig.af ?? 'na',
+    sig.remapId ?? 'na',
+    sig.funcLabel ?? '',
+    sig.resourceId ?? '',
+    sig.direction ?? '',
+  ].join(':');
+  return index === undefined ? base : `${base}:${index}`;
+}
+
+/**
+ * Remove only exact duplicate `PinSignal` entries (matching every field in
+ * `pinSignalKey`), preserving distinct AF, remap, label, resource, or direction
+ * options in their original order.
+ */
+export function dedupePinSignals(signals: readonly PinSignal[]): PinSignal[] {
+  const seen = new Set<string>();
+  const result: PinSignal[] = [];
+  for (const sig of signals) {
+    const key = pinSignalKey(sig);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(sig);
+  }
+  return result;
 }
 
 /** Format one RP GPIOBASE window as an inclusive GPIO range. */

@@ -16,6 +16,7 @@
     type PinSignal,
   } from '../../core/types';
   import { deriveExtiLineId } from '../../core/solver';
+  import { dedupePinSignals, pinSignalKey } from '../../core/vendor-view';
   import PinTagPills from './PinTagPills.svelte';
 
   interface Props {
@@ -104,7 +105,7 @@
   const groupedSignals = $derived.by(() => {
     const q = query.trim().toUpperCase();
     const groups = new Map<string, PinSignal[]>();
-    for (const sig of pin.signals) {
+    for (const sig of dedupePinSignals(pin.signals)) {
       const full = `${sig.peripheral}_${sig.signal}`.toUpperCase();
       const muxStr = formatMuxLabel(sig, muxModel).toUpperCase();
       if (q && !full.includes(q) && !muxStr.includes(q)) continue;
@@ -279,7 +280,7 @@
           {peripheral}
         </div>
         <div class="space-y-0.5">
-          {#each sigs as sig (`${sig.peripheral}:${sig.signal}`)}
+          {#each sigs as sig, i (pinSignalKey(sig, i))}
             {@const isActive =
               currentAssignment?.peripheral === sig.peripheral &&
               currentAssignment?.signal === sig.signal}

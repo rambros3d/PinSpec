@@ -2,11 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  EXTERNAL_TAG_CONNECTOR,
   PERIPHERAL_STATUS_VIEW,
   basePinStatus,
+  buildExternalTagPill,
+  externalTagPillX,
   gridBallTokens,
   isPowerPin,
   pinStatusTokens,
+  resolveExternalTags,
 } from '../src/core/pin-view';
 import type { ChipData, PinInfo } from '../src/core/types';
 
@@ -201,3 +205,81 @@ describe('pure pin view helpers', () => {
     expect(source).not.toMatch(/from 'svelte'|from 'node:|document\.|window\./);
   });
 });
+
+describe('separate external signal and net label pills', () => {
+  it('splits signal and trimmed net label into independent pills', () => {
+    const both = resolveExternalTags(
+      { peripheral: 'SPI1', signal: 'SCK', af: 5 },
+      '  FLASH_CLK  ',
+      false,
+    );
+    expect(both.signal?.text).toBe('SPI1_SCK');
+    expect(both.label?.text).toBe('FLASH_CLK');
+
+    const gpio = resolveExternalTags(
+      { peripheral: 'GPIO', signal: 'Output', af: null },
+      '   ',
+      false,
+    );
+    expect(gpio.signal?.text).toBe('GPIO_Output');
+    expect(gpio.label).toBeNull();
+
+    const labelOnly = resolveExternalTags(undefined, 'STATUS_LED', false);
+    expect(labelOnly.signal).toBeNull();
+    expect(labelOnly.label?.text).toBe('STATUS_LED');
+
+    const empty = resolveExternalTags(undefined, '', false);
+    expect(empty).toEqual({ signal: null, label: null });
+  });
+
+  it('truncates long signal and label pills independently for compact and normal views', () => {
+    const longSignal = { peripheral: 'USART1', signal: 'VERY_LONG_SIGNAL_NAME_HERE', af: 7 };
+    const longLabel = 'EXTREMELY_LONG_USER_NET_LABEL_NAME';
+    const normal = resolveExternalTags(longSignal, longLabel, false);
+    expect(normal.signal?.text.length).toBe(24); // 21 chars + '...'
+    expect(normal.signal?.text.endsWith('...')).toBe(true);
+    expect(normal.label?.text.length).toBe(24);
+    expect(normal.label?.text.endsWith('...')).toBe(true);
+
+    const compact = resolveExternalTags(longSignal, longLabel, true);
+    expect(compact.signal?.text.length).toBe(18); // 15 chars + '...'
+    expect(compact.label?.text.length).toBe(18);
+    expect(buildExternalTagPill('OK', false, 36).width).toBe(36);
+  });
+
+  it('positions outer net label pills outward in both directions without overlap', () => {
+    const sigW = 68;
+    const lblW = 54;
+    const offset = sigW + EXTERNAL_TAG_CONNECTOR;
+
+    // Outward right/up (+1)
+    expect(externalTagPillX(1, 0, sigW)).toBe(0);
+    expect(externalTagPillX(1, offset, lblW)).toBe(74);
+
+    // Outward left/down (-1)
+    expect(externalTagPillX(-1, 0, sigW)).toBe(-68);
+    expect(externalTagPillX(-1, offset, lblW)).toBe(-128);
+  });
+
+  it('renders separate accent-tinted net label pills and dash connector in PerimeterPackage', () => {
+    const perimeter = fs.readFileSync(
+      path.join(process.cwd(), 'src/components/workspace/PerimeterPackage.svelte'),
+      'utf8',
+    );
+    expect(perimeter).toContain('resolveExternalTags(');
+    expect(perimeter).toContain('data-signal-pill');
+    expect(perimeter).toContain('data-tag-connector');
+    expect(perimeter).toContain('data-net-label-pill');
+    expect(perimeter).toContain('fill="var(--pin-label-tag)"');
+    expect(perimeter).toContain('stroke="var(--pin-label)"');
+    expect(perimeter).not.toContain('formatExternalTag');
+    expect(perimeter).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(/);
+
+    const css = fs.readFileSync(path.join(process.cwd(), 'src/app.css'), 'utf8');
+    expect(css).toContain('--pin-label: var(--color-accent);');
+    expect(css).toContain('--pin-label-tag: color-mix(in oklab, var(--color-accent)');
+    expect(css).toContain('.animate-pin-fade-out');
+    expect(css).toContain('.pin-pad-transition');
+  });
+});
+

@@ -59,6 +59,39 @@ export function displayAngleForPlacement(
   return normalizeAngle(storedAngle - packageRotation + overlayRotation);
 }
 
+/** Outward SVG text position and alignment for a horizontal placement bubble label. */
+export interface PlacementLabelAnchor {
+  x: number;
+  y: number;
+  textAnchor: 'start' | 'middle' | 'end';
+}
+
+/**
+ * Compute a smooth radial outward offset around all 360 degrees so a
+ * horizontal placement bubble label always points away from the IC body with a
+ * tight gap outside the bubble circle.
+ */
+export function placementLabelAnchor(
+  point: { x: number; y: number },
+  displayAngle: number,
+  bubbleRadius = 9,
+): PlacementLabelAnchor {
+  const radians = (displayAngle * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const offset = bubbleRadius + 4;
+  // Extra vertical padding proportional to |sin| keeps 11px horizontal text
+  // clear of the bubble circle near top/bottom without affecting left/right.
+  const yPad = Math.abs(sin) * 5;
+  const textAnchor: 'start' | 'middle' | 'end' =
+    cos > 0.25 ? 'start' : cos < -0.25 ? 'end' : 'middle';
+  return {
+    x: point.x + cos * offset,
+    y: point.y - sin * (offset + yPad),
+    textAnchor,
+  };
+}
+
 /**
  * Convert a screen pointer polar angle back into a canonical package-space
  * angle, inverting `displayAngleForPlacement`.

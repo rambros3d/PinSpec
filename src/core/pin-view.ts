@@ -205,3 +205,56 @@ export const PERIPHERAL_STATUS_VIEW: Readonly<Record<PeripheralStatus, Periphera
     label: 'Conflict',
   },
 };
+
+/** Horizontal gap/dash connector between the peripheral pill and the net label pill. */
+export const EXTERNAL_TAG_CONNECTOR = 6;
+
+/** Sized and independently truncated text pill rendered outside a perimeter pad. */
+export interface ExternalTagPill {
+  text: string;
+  width: number;
+}
+
+/** Separate peripheral signal pill (inner) and user net label pill (outer). */
+export interface ExternalTagLayout {
+  signal: ExternalTagPill | null;
+  label: ExternalTagPill | null;
+}
+
+function formatSignalTagText(assignment: PinAssignment): string {
+  return assignment.peripheral === 'GPIO'
+    ? `GPIO_${assignment.signal}`
+    : `${assignment.peripheral}_${assignment.signal}`;
+}
+
+/** Truncate and size one external pill independently of any adjacent pill. */
+export function buildExternalTagPill(
+  rawText: string,
+  compact: boolean,
+  minWidth = 48,
+): ExternalTagPill {
+  const maxChars = compact ? 16 : 22;
+  const maxWidth = compact ? 112 : 156;
+  const text = rawText.length > maxChars ? `${rawText.slice(0, maxChars - 1)}...` : rawText;
+  const width = Math.min(maxWidth, Math.max(minWidth, text.length * 6.5 + 14));
+  return { text, width };
+}
+
+/** Split an assignment and custom net label into separate inner/outer pills. */
+export function resolveExternalTags(
+  assignment: PinAssignment | undefined,
+  rawLabel: string | undefined,
+  compact: boolean,
+): ExternalTagLayout {
+  const trimmedLabel = rawLabel?.trim() ?? '';
+  return {
+    signal: assignment ? buildExternalTagPill(formatSignalTagText(assignment), compact, 48) : null,
+    label: trimmedLabel ? buildExternalTagPill(trimmedLabel, compact, 36) : null,
+  };
+}
+
+/** Local X origin for a pill placed `offset` px outward along `dir`. */
+export function externalTagPillX(dir: 1 | -1, offset: number, width: number): number {
+  return dir > 0 ? offset : -(offset + width);
+}
+

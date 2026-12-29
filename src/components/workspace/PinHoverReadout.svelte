@@ -6,6 +6,7 @@
     type PinAssignment,
     type PinInfo,
   } from '../../core/types';
+  import { pinSignalKey } from '../../core/vendor-view';
   import PinTagPills from './PinTagPills.svelte';
 
   interface Props {
@@ -128,7 +129,7 @@
             useCompactRows ? 'gap-y-0.5' : 'gap-y-1'
           } ${useThreeColumns ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-2'}`}
         >
-          {#each pin.signals as sig (`${sig.peripheral}:${sig.signal}:${sig.af ?? 'na'}`)}
+          {#each pin.signals as sig, i (pinSignalKey(sig, i))}
             {@const isActive =
               assignment?.peripheral === sig.peripheral &&
               assignment?.signal === sig.signal}

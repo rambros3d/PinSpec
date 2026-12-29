@@ -93,6 +93,8 @@
   --pin-partial-tag: color-mix(in oklab, var(--color-warning) 18%, transparent);
   --pin-conflict-tag: color-mix(in oklab, var(--color-error) 22%, transparent);
   --pin-remap-tag: color-mix(in oklab, var(--color-info) 20%, transparent);
+  --pin-label: var(--color-accent);
+  --pin-label-tag: color-mix(in oklab, var(--color-accent) 20%, transparent);
   --pin-text: var(--color-base-content);
   --pin-selected-text: var(--color-info-content);
 
@@ -542,8 +544,29 @@ body {
   animation: pin-pulse 1.15s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
+@keyframes pin-highlight-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.animate-pin-fade-out {
+  animation: pin-highlight-fade-out 800ms ease-out forwards;
+}
+
+.pin-pad-transition {
+  transition:
+    fill 800ms ease-out,
+    stroke 800ms ease-out,
+    stroke-width 800ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-pin-pulse {
+  .animate-pin-pulse,
+  .animate-pin-fade-out {
     animation: none;
   }
 

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { dedupePinSignals, pinSignalKey } from '../src/core/vendor-view';
 
 const ROOT = process.cwd();
 
@@ -51,5 +52,46 @@ describe('dual-pane pin hover MUX readout', () => {
     expect(canvas).toContain('top={tooltipPos.top}');
     expect(canvas).toContain('tooltipWidth = size.width');
     expect(canvas).toContain('tooltipHeight = size.height');
+  });
+});
+
+describe('collision-proof pin signal keys', () => {
+  it('distinguishes signals that share peripheral and signal name and never collides with index', () => {
+    const base = { peripheral: 'SPI1', signal: 'SCK', af: 5 as number | null };
+    const altAf = { peripheral: 'SPI1', signal: 'SCK', af: 6 as number | null };
+    const altRemap = { peripheral: 'USART1', signal: 'TX', af: null, remapId: 0 };
+    const altRemap2 = { peripheral: 'USART1', signal: 'TX', af: null, remapId: 1 };
+    const dirIn = { peripheral: 'UART0', signal: 'TX', af: null, direction: 'input' as const };
+    const dirOut = { peripheral: 'UART0', signal: 'TX', af: null, direction: 'output' as const };
+
+    expect(pinSignalKey(base)).not.toBe(pinSignalKey(altAf));
+    expect(pinSignalKey(altRemap)).not.toBe(pinSignalKey(altRemap2));
+    expect(pinSignalKey(dirIn)).not.toBe(pinSignalKey(dirOut));
+    expect(pinSignalKey(base, 0)).not.toBe(pinSignalKey(base, 1));
+  });
+
+  it('deduplicates only exact duplicate signal entries while keeping distinct mux options', () => {
+    const signals = [
+      { peripheral: 'SPI1', signal: 'SCK', af: 5 },
+      { peripheral: 'SPI1', signal: 'SCK', af: 5 },
+      { peripheral: 'SPI1', signal: 'SCK', af: 6 },
+      { peripheral: 'USART1', signal: 'TX', af: null, remapId: 0 },
+      { peripheral: 'USART1', signal: 'TX', af: null, remapId: 1 },
+      { peripheral: 'USART1', signal: 'TX', af: null, remapId: 1 },
+    ];
+    expect(dedupePinSignals(signals)).toEqual([
+      { peripheral: 'SPI1', signal: 'SCK', af: 5 },
+      { peripheral: 'SPI1', signal: 'SCK', af: 6 },
+      { peripheral: 'USART1', signal: 'TX', af: null, remapId: 0 },
+      { peripheral: 'USART1', signal: 'TX', af: null, remapId: 1 },
+    ]);
+  });
+
+  it('uses pinSignalKey with row index in both PinPopover and PinHoverReadout', () => {
+    const popover = readSource('src/components/workspace/PinPopover.svelte');
+    const readout = readSource('src/components/workspace/PinHoverReadout.svelte');
+    expect(popover).toContain('dedupePinSignals(pin.signals)');
+    expect(popover).toContain('{#each sigs as sig, i (pinSignalKey(sig, i))}');
+    expect(readout).toContain('{#each pin.signals as sig, i (pinSignalKey(sig, i))}');
   });
 });

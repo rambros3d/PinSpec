@@ -33,6 +33,7 @@
     rotation?: PackageRotation;
     muxModel?: MuxModel;
     highlightedPins?: Set<string>;
+    highlightFading?: boolean;
     remapSourcePos?: string | null;
     selectedPinPos?: string | null;
     onPinClick?: (pin: PinInfo, event: MouseEvent) => void;
@@ -50,6 +51,7 @@
     rotation = 0,
     muxModel = 'af',
     highlightedPins = new Set<string>(),
+    highlightFading = false,
     remapSourcePos = null,
     selectedPinPos = null,
     onPinClick,
@@ -138,7 +140,7 @@
     return gridBallTokens(pinStatus[pos] ?? 'unused', {
       selected: selectedPinPos === pos,
       remapSource: remapSourcePos === pos,
-      highlighted: highlightedPins.has(pos),
+      highlighted: highlightedPins.has(pos) && !highlightFading,
     });
   }
 
@@ -380,7 +382,7 @@
           fill="none"
           stroke="var(--pin-remap)"
           stroke-width="2"
-          class="animate-pin-pulse"
+          class={highlightFading ? 'animate-pin-fade-out' : 'animate-pin-pulse'}
         />
       {/if}
 
@@ -392,11 +394,12 @@
           r={r}
           fill={colors.fill}
           stroke={colors.stroke}
-          stroke-width={isHighlighted || selectedPinPos === ball.pin.pos || isHovered
+          stroke-width={(isHighlighted && !highlightFading) || selectedPinPos === ball.pin.pos || isHovered
             ? 2.4
             : status !== 'unused'
               ? 2
               : 1.5}
+          class="pin-pad-transition"
         />
 
         {#if zoom < 1.75}

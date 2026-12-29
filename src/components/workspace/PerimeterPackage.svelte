@@ -17,7 +17,12 @@
     localLabelAngle,
     tagOutwardDir,
   } from '../../core/package-rotation';
-  import { pinStatusTokens } from '../../core/pin-view';
+  import {
+    EXTERNAL_TAG_CONNECTOR,
+    externalTagPillX,
+    pinStatusTokens,
+    resolveExternalTags,
+  } from '../../core/pin-view';
   import {
     formatMuxLabel,
     type ChipData,
@@ -38,6 +43,7 @@
     rotation?: PackageRotation;
     muxModel?: MuxModel;
     highlightedPins?: Set<string>;
+    highlightFading?: boolean;
     remapSourcePos?: string | null;
     selectedPinPos?: string | null;
     compact?: boolean;
@@ -56,6 +62,7 @@
     rotation = 0,
     muxModel = 'af',
     highlightedPins = new Set<string>(),
+    highlightFading = false,
     remapSourcePos = null,
     selectedPinPos = null,
     compact = false,
@@ -101,7 +108,7 @@
     const padLen = compact ? 52 : 62;
     const padThick = Math.min(pitch - 4, compact ? 20 : 22);
     const cornerMargin = compact ? 24 : 30;
-    const labelSpace = compact ? 118 : 165;
+    const labelSpace = compact ? 152 : 216;
 
     const isTwoSided = bottomCount === 0 && topCount === 0;
     const bodyWidth = isTwoSided
@@ -218,21 +225,8 @@
     return pinStatusTokens(pinStatus[pos] ?? 'unused', {
       selected: selectedPinPos === pos,
       remapSource: remapSourcePos === pos,
-      highlighted: highlightedPins.has(pos),
+      highlighted: highlightedPins.has(pos) && !highlightFading,
     });
-  }
-
-  function formatExternalTag(pos: string): string {
-    const asgn = assignments[pos];
-    const lbl = labels[pos]?.trim();
-    if (!asgn && !lbl) return '';
-    const sigText = asgn
-      ? asgn.peripheral === 'GPIO'
-        ? `GPIO_${asgn.signal}`
-        : `${asgn.peripheral}_${asgn.signal}`
-      : '';
-    if (sigText && lbl) return `${sigText} | ${lbl}`;
-    return sigText || lbl || '';
   }
 
   function shortPinName(name: string): string {
@@ -466,7 +460,7 @@
   <!-- Perimeter Pins -->
   {#each layout.placed as item (item.pin.pos)}
     {@const colors = getColors(item.pin.pos)}
-    {@const tag = formatExternalTag(item.pin.pos)}
+    {@const externalTags = resolveExternalTags(assignments[item.pin.pos], labels[item.pin.pos], compact)}
     {@const isHighlighted = highlightedPins.has(item.pin.pos)}
     {@const isLocked = Boolean(locked[item.pin.pos])}
     {@const isInteractive = item.pin.type === 'io'}
@@ -511,9 +505,9 @@
         rx="2.5"
         fill={colors.fill}
         stroke={colors.stroke}
-        stroke-width={isHighlighted || selectedPinPos === item.pin.pos ? 2 : 1.2}
+        stroke-width={(isHighlighted && !highlightFading) || selectedPinPos === item.pin.pos ? 2 : 1.2}
         stroke-dasharray={isBonded ? '4 2' : undefined}
-        class={isHighlighted ? 'animate-pin-pulse' : ''}
+        class={isHighlighted && !highlightFading ? 'animate-pin-pulse' : 'pin-pad-transition'}
       />
 
       {#if isBonded}
@@ -622,11 +616,13 @@
         </g>
       {/if}
 
-      <!-- External Signal + User Label Tag (always visible at all zoom levels) -->
-      {#if tag}
-        {@const tagW = Math.min(compact ? 112 : 156, Math.max(48, tag.length * 6.5 + 14))}
+      <!-- External Signal (inner) and User Net Label (outer) Pills (always visible at all zoom levels) -->
+      {#if externalTags.signal || externalTags.label}
+        {@const signalPill = externalTags.signal}
+        {@const labelPill = externalTags.label}
         {@const tagH = Math.min(18, layout.padThick)}
-        {@const displayTag = tag.length > (compact ? 16 : 22) ? `${tag.slice(0, compact ? 15 : 21)}...` : tag}
+        {@const connectorStroke = signalPill ? colors.stroke : 'var(--pin-label)'}
+        {@const fontSize = layout.pitch < 24 ? 8.5 : 9.5}
         {@const tagAnchorX =
           item.side === 'left'
             ? item.x - 8
@@ -646,7 +642,7 @@
             y1={cy}
             x2={item.x}
             y2={cy}
-            stroke={colors.stroke}
+            stroke={connectorStroke}
             stroke-width="1.2"
           />
         {:else if item.side === 'right'}
@@ -655,7 +651,7 @@
             y1={cy}
             x2={item.x + item.width + 6}
             y2={cy}
-            stroke={colors.stroke}
+            stroke={connectorStroke}
             stroke-width="1.2"
           />
         {:else if item.side === 'top'}
@@ -664,7 +660,7 @@
             y1={item.y - 6}
             x2={cx}
             y2={item.y}
-            stroke={colors.stroke}
+            stroke={connectorStroke}
             stroke-width="1.2"
           />
         {:else}
@@ -673,32 +669,76 @@
             y1={item.y + item.height}
             x2={cx}
             y2={item.y + item.height + 6}
-            stroke={colors.stroke}
+            stroke={connectorStroke}
             stroke-width="1.2"
           />
         {/if}
 
         <g transform={`translate(${tagAnchorX}, ${tagAnchorY}) rotate(${labelAngle})`}>
-          <rect
-            x={tagDir > 0 ? 0 : -tagW}
-            y={-tagH / 2}
-            width={tagW}
-            height={tagH}
-            rx="3"
-            fill={colors.tagBg}
-            stroke={colors.stroke}
-            stroke-width="1"
-          />
-          <text
-            x={tagDir > 0 ? tagW / 2 : -tagW / 2}
-            y="0"
-            text-anchor="middle"
-            dominant-baseline="central"
-            class="font-mono font-medium fill-base-content pointer-events-none"
-            font-size={layout.pitch < 24 ? 8.5 : 9.5}
-          >
-            {displayTag}
-          </text>
+          {#if signalPill}
+            {@const tagW = signalPill.width}
+            <rect
+              data-signal-pill
+              x={tagDir > 0 ? 0 : -tagW}
+              y={-tagH / 2}
+              width={tagW}
+              height={tagH}
+              rx="3"
+              fill={colors.tagBg}
+              stroke={colors.stroke}
+              stroke-width="1"
+            />
+            <text
+              x={tagDir > 0 ? tagW / 2 : -tagW / 2}
+              y="0"
+              text-anchor="middle"
+              dominant-baseline="central"
+              class="font-mono font-medium fill-base-content pointer-events-none"
+              font-size={fontSize}
+            >
+              {signalPill.text}
+            </text>
+          {/if}
+
+          {#if signalPill && labelPill}
+            <line
+              data-tag-connector
+              x1={tagDir > 0 ? signalPill.width : -signalPill.width}
+              y1="0"
+              x2={tagDir > 0
+                ? signalPill.width + EXTERNAL_TAG_CONNECTOR
+                : -(signalPill.width + EXTERNAL_TAG_CONNECTOR)}
+              y2="0"
+              stroke="var(--pin-label)"
+              stroke-width="1.2"
+            />
+          {/if}
+
+          {#if labelPill}
+            {@const labelOffset = signalPill ? signalPill.width + EXTERNAL_TAG_CONNECTOR : 0}
+            {@const labelX = externalTagPillX(tagDir, labelOffset, labelPill.width)}
+            <rect
+              data-net-label-pill
+              x={labelX}
+              y={-tagH / 2}
+              width={labelPill.width}
+              height={tagH}
+              rx="3"
+              fill="var(--pin-label-tag)"
+              stroke="var(--pin-label)"
+              stroke-width="1"
+            />
+            <text
+              x={labelX + labelPill.width / 2}
+              y="0"
+              text-anchor="middle"
+              dominant-baseline="central"
+              class="font-mono font-medium fill-base-content pointer-events-none"
+              font-size={fontSize}
+            >
+              {labelPill.text}
+            </text>
+          {/if}
         </g>
       {/if}
     </g>

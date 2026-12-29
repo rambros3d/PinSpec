@@ -13,6 +13,7 @@
   } from '../../core/types';
   import {
     displayAngleForPlacement,
+    placementLabelAnchor,
     storedAngleFromDisplay,
     type PlacementIndicator,
   } from '../../core/placement';
@@ -253,6 +254,16 @@
     {#each indicators as indicator (indicator.name)}
       {#if indicator.preference?.enabled}
         {@const point = pointFor(indicator.preference)}
+        {@const displayAngle = displayAngleForPlacement(
+          indicator.preference.angle,
+          packageRotation,
+          overlayRotation,
+        )}
+        {@const labelAnchor = placementLabelAnchor(
+          point,
+          displayAngle,
+          selected === indicator.name ? 11 : 9,
+        )}
         <g
           class="pointer-events-auto cursor-grab group"
           role="button"
@@ -275,8 +286,10 @@
             class="fill-current text-info"
           />
           <text
-            x={point.x + 13}
-            y={point.y + 4}
+            x={labelAnchor.x}
+            y={labelAnchor.y}
+            text-anchor={labelAnchor.textAnchor}
+            dominant-baseline="central"
             class="fill-current text-foreground font-mono text-[11px]"
           >
             {indicator.name}

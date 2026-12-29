@@ -56,6 +56,7 @@
     pinStatus: Record<string, PinVisualStatus>;
     rotation: PackageRotation;
     highlightedPins: string[];
+    highlightFading?: boolean;
     remapSourcePos: string | null;
     focusPinRequest?: { pos: string; nonce: number } | null;
     onAssign: (pos: string, assignment: PinAssignment) => void;
@@ -77,6 +78,7 @@
     pinStatus,
     rotation,
     highlightedPins,
+    highlightFading = false,
     remapSourcePos,
     focusPinRequest = null,
     onAssign,
@@ -656,6 +658,7 @@
           {rotation}
           muxModel={muxModel}
           highlightedPins={highlightSet}
+          {highlightFading}
           {remapSourcePos}
           selectedPinPos={popover?.pin.pos ?? contextMenu?.pin.pos ?? null}
           onPinClick={handlePinClick}
@@ -673,6 +676,7 @@
           {rotation}
           muxModel={muxModel}
           highlightedPins={highlightSet}
+          {highlightFading}
           {remapSourcePos}
           selectedPinPos={popover?.pin.pos ?? contextMenu?.pin.pos ?? null}
           onPinClick={handlePinClick}

@@ -453,6 +453,7 @@
           pinStatus={workspaceStore.report.pinStatus}
           rotation={workspaceStore.rotation}
           highlightedPins={activeHighlights}
+          highlightFading={workspaceStore.highlightFading}
           remapSourcePos={workspaceStore.remapSourcePos}
           focusPinRequest={workspaceStore.focusPinRequest}
           onAssign={(pos, a) => workspaceStore.assignPin(pos, a)}

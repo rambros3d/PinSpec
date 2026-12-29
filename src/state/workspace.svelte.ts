@@ -64,6 +64,11 @@ function saveRecentToStorage(sessions: RecentSession[]): void {
   }
 }
 
+/** Total time alternate pin highlights remain visible before clearing. */
+export const ALTERNATE_HIGHLIGHT_DURATION_MS = 5000;
+/** Trailing fade-out window before alternate pin highlights are cleared. */
+export const ALTERNATE_HIGHLIGHT_FADE_MS = 800;
+
 class WorkspaceStore {
   chip = $state<ChipData | null>(null);
   state = $state<WorkspaceState>(createEmptyWorkspace(''));
@@ -76,6 +81,7 @@ class WorkspaceStore {
   globalSearch = $state('');
   remapSourcePos = $state<string | null>(null);
   highlightedPins = $state<string[]>([]);
+  highlightFading = $state(false);
   focusPinRequest = $state<{ pos: string; nonce: number } | null>(null);
 
   recentSessions = $state<RecentSession[]>(loadRecentFromStorage());
@@ -87,6 +93,8 @@ class WorkspaceStore {
   private history: HistoryStack<WorkspaceState> = createWorkspaceHistory(createEmptyWorkspace(''));
   private pendingHandoffState: WorkspaceState | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private highlightFadeTimer: ReturnType<typeof setTimeout> | null = null;
+  private highlightClearTimer: ReturnType<typeof setTimeout> | null = null;
 
   report = $derived.by<SolverReport | null>(() => {
     if (!this.chip) return null;
@@ -224,10 +232,23 @@ class WorkspaceStore {
     }
   }
 
+  private clearHighlightTimers(): void {
+    if (this.highlightFadeTimer) {
+      clearTimeout(this.highlightFadeTimer);
+      this.highlightFadeTimer = null;
+    }
+    if (this.highlightClearTimer) {
+      clearTimeout(this.highlightClearTimer);
+      this.highlightClearTimer = null;
+    }
+    this.highlightFading = false;
+  }
+
   async openMcu(mcuId: string, overrideState?: WorkspaceState): Promise<void> {
     this.loading = true;
     this.loadError = null;
     this.remapSourcePos = null;
+    this.clearHighlightTimers();
     this.highlightedPins = [];
     this.globalSearch = '';
 
@@ -529,6 +550,7 @@ class WorkspaceStore {
       return;
     }
     this.remapSourcePos = pos;
+    this.clearHighlightTimers();
     this.highlightedPins = alts.map((a) => a.pos);
     this.showToast(
       `Remap mode: click any highlighted pin to move ${asgn.peripheral}_${asgn.signal} (Esc to cancel).`,
@@ -538,6 +560,7 @@ class WorkspaceStore {
 
   cancelRemapMode(): void {
     this.remapSourcePos = null;
+    this.clearHighlightTimers();
     this.highlightedPins = [];
   }
 
@@ -552,6 +575,7 @@ class WorkspaceStore {
     const sourceAsgn = this.state.assignments[this.remapSourcePos];
     const next = remapPinAssignment(this.chip, this.state, this.remapSourcePos, targetPos);
     this.remapSourcePos = null;
+    this.clearHighlightTimers();
     this.highlightedPins = [];
     this.commit(next);
     if (sourceAsgn) {
@@ -566,15 +590,30 @@ class WorkspaceStore {
   highlightAlternates(pos: string): void {
     if (!this.chip) return;
     const alts = findAlternatePins(this.chip, this.state, pos);
+    this.clearHighlightTimers();
     this.highlightedPins = alts.map((a) => a.pos);
     if (alts.length === 0) {
       this.showToast('No alternate pins support this signal on this package.', 'info');
-    } else {
-      this.showToast(`Highlighted ${alts.length} alternate pin${alts.length > 1 ? 's' : ''}.`, 'info');
+      return;
     }
+    this.showToast(`Highlighted ${alts.length} alternate pin${alts.length > 1 ? 's' : ''}.`, 'info');
+    this.highlightFadeTimer = setTimeout(() => {
+      this.highlightFadeTimer = null;
+      if (!this.remapSourcePos) {
+        this.highlightFading = true;
+      }
+    }, ALTERNATE_HIGHLIGHT_DURATION_MS - ALTERNATE_HIGHLIGHT_FADE_MS);
+    this.highlightClearTimer = setTimeout(() => {
+      this.highlightClearTimer = null;
+      if (!this.remapSourcePos) {
+        this.highlightedPins = [];
+        this.highlightFading = false;
+      }
+    }, ALTERNATE_HIGHLIGHT_DURATION_MS);
   }
 
   focusPin(pos: string): void {
+    this.clearHighlightTimers();
     this.highlightedPins = [pos];
     this.focusPinRequest = { pos, nonce: Date.now() };
   }
@@ -584,6 +623,7 @@ class WorkspaceStore {
     if (!this.chip) return;
     const next = createEmptyWorkspace(this.chip.id);
     this.remapSourcePos = null;
+    this.clearHighlightTimers();
     this.highlightedPins = [];
     this.commit(next);
     this.showToast('Cleared assignments, labels, locks, modes, remaps, and PIO bindings.', 'info');

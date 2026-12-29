@@ -23,6 +23,7 @@ import {
   orderPeripheralsByPlacement,
   parsePinPlacementPreference,
   placementAffinityForPin,
+  placementLabelAnchor,
   storedAngleFromDisplay,
   isMatrixCandidateLegal,
   matrixElectricalPenalty,
@@ -2032,5 +2033,45 @@ describe('distance-first scoring, geometry parity, rotation alignment, and displ
     expect(moved![0]).not.toBe('1');
     expect(next.labels[moved![0]]).toBe('SPI_SCK');
     expect(next.labels['1']).toBeUndefined();
+  });
+
+  it('offsets horizontal placement bubble labels radially outward around all 360 degrees', () => {
+    const p = { x: 100, y: 100 };
+
+    const right = placementLabelAnchor(p, 0, 9);
+    expect(right.x).toBeCloseTo(113);
+    expect(right.y).toBeCloseTo(100);
+    expect(right.textAnchor).toBe('start');
+
+    const top = placementLabelAnchor(p, 90, 9);
+    expect(top.x).toBeCloseTo(100);
+    expect(top.y).toBeCloseTo(82);
+    expect(top.textAnchor).toBe('middle');
+
+    const left = placementLabelAnchor(p, 180, 9);
+    expect(left.x).toBeCloseTo(87);
+    expect(left.y).toBeCloseTo(100);
+    expect(left.textAnchor).toBe('end');
+
+    const bottom = placementLabelAnchor(p, 270, 9);
+    expect(bottom.x).toBeCloseTo(100);
+    expect(bottom.y).toBeCloseTo(118);
+    expect(bottom.textAnchor).toBe('middle');
+
+    const topLeft = placementLabelAnchor(p, 135, 9);
+    expect(topLeft.x).toBeLessThan(p.x);
+    expect(topLeft.y).toBeLessThan(p.y);
+    expect(topLeft.textAnchor).toBe('end');
+
+    const selectedRight = placementLabelAnchor(p, 0, 11);
+    expect(selectedRight.x).toBeCloseTo(115);
+
+    const overlay = fs.readFileSync(
+      path.join(ROOT, 'src/components/workspace/PlacementOverlay.svelte'),
+      'utf8',
+    );
+    expect(overlay).toContain('placementLabelAnchor(');
+    expect(overlay).toContain('text-anchor={labelAnchor.textAnchor}');
+    expect(overlay).toContain('dominant-baseline="central"');
   });
 });

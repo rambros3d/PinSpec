@@ -107,3 +107,29 @@ export function placementZoomLimit(
   const limit = extent / (radius * RING_RADIUS_FACTORS.low);
   return Math.min(MAX_PLACEMENT_ZOOM, Math.max(MIN_PLACEMENT_ZOOM, limit));
 }
+
+/** Minimum CSS-pixel clearance between the farthest rendered external pill and the high ring. */
+export const PILL_RING_CLEARANCE_PX = 20;
+
+/**
+ * Shift all three placement rings outward uniformly when the farthest rendered
+ * external pill extends near or past the inner (`high`) ring. Preserves ring
+ * spacing and leaves radii unchanged when all pills already clear the ring.
+ */
+export function expandRingRadiiForPills(
+  radii: PlacementRingRadii,
+  pillRadius: number,
+  clearancePx: number = PILL_RING_CLEARANCE_PX,
+): PlacementRingRadii {
+  const outerPill = Number.isFinite(pillRadius) && pillRadius > 0 ? pillRadius : 0;
+  if (outerPill <= 0) return radii;
+  const clearance = Number.isFinite(clearancePx) && clearancePx > 0 ? clearancePx : 0;
+  const delta = outerPill + clearance - radii.high;
+  if (delta <= 0) return radii;
+  return {
+    high: radii.high + delta,
+    medium: radii.medium + delta,
+    low: radii.low + delta,
+  };
+}
+

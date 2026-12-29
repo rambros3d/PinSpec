@@ -22,7 +22,10 @@
   import { eligiblePlacementNames } from '../../core/placement-eligibility';
   import { clampOverlayPosition } from '../../core/overlay-position';
   import {
+    MAX_PLACEMENT_ZOOM,
+    MIN_PLACEMENT_ZOOM,
     PLACEMENT_ZOOM_EPSILON,
+    expandRingRadiiForPills,
     farthestPinCornerDistance,
     placementRingRadii,
     placementZoomLimit,
@@ -191,7 +194,8 @@
   let bodyCenterY = $state(0);
   let bodyHalfDiagonal = $state(0);
   let pinRadius = $state(0);
-  const ringRadii = $derived(placementRingRadii(pinRadius));
+  let pillRadius = $state(0);
+  const ringRadii = $derived(expandRingRadiiForPills(placementRingRadii(pinRadius), pillRadius));
 
   /**
    * Measure the transformed body and pin rectangles in the DOM and pass plain
@@ -227,6 +231,21 @@
     }
     const measuredRadius = farthestPinCornerDistance(bodyCenterX, bodyCenterY, bounds);
     pinRadius = measuredRadius > 0 ? measuredRadius : bodyHalfDiagonal;
+
+    const pillBounds: PinBoundsRect[] = [];
+    for (const element of Array.from(
+      contentEl?.querySelectorAll('[data-signal-pill], [data-net-label-pill]') ?? [],
+    )) {
+      const rect = element.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      pillBounds.push({
+        left: rect.left - stageRect.left,
+        top: rect.top - stageRect.top,
+        right: rect.right - stageRect.left,
+        bottom: rect.bottom - stageRect.top,
+      });
+    }
+    pillRadius = farthestPinCornerDistance(bodyCenterX, bodyCenterY, pillBounds);
   }
 
   /**
@@ -243,7 +262,17 @@
     const halfExtent = Math.min(stageRect.width, stageRect.height) / 2;
     if (halfExtent <= 0) return;
     const pinRadiusAtZoom1 = pinRadius / zoom;
-    const limit = placementZoomLimit(pinRadiusAtZoom1, halfExtent);
+    const pinLimit = placementZoomLimit(pinRadiusAtZoom1, halfExtent);
+    const expandedLowAtZoom1 = ringRadii.low / zoom;
+    const limit = expandedLowAtZoom1 > 0
+      ? Math.min(
+          pinLimit,
+          Math.min(
+            MAX_PLACEMENT_ZOOM,
+            Math.max(MIN_PLACEMENT_ZOOM, halfExtent / expandedLowAtZoom1),
+          ),
+        )
+      : pinLimit;
     if (!(zoom > limit + PLACEMENT_ZOOM_EPSILON)) return;
     const view = zoomAtPoint({ zoom, panX, panY }, limit / zoom, bodyCenterX, bodyCenterY);
     zoom = view.zoom;
@@ -251,8 +280,8 @@
     panY = view.panY;
   }
 
-  // Re-measure on resize, pan, zoom, chip and rotation changes. Only the
-  // overlay-enable transition below schedules the one-time placement fit.
+  // Re-measure on resize, pan, zoom, chip, rotation, and pill label changes. Only
+  // the overlay-enable transition below schedules the one-time placement fit.
   $effect(() => {
     void stageWidth;
     void stageHeight;
@@ -263,6 +292,8 @@
     void rotation;
     void overlayVisible;
     void remapSourcePos;
+    void assignments;
+    void labels;
     queueMicrotask(measureBodyFromDom);
   });
 

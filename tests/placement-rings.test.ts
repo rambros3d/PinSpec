@@ -3,8 +3,10 @@ import { zoomAtPoint } from '../src/core/canvas-view';
 import {
   MAX_PLACEMENT_ZOOM,
   MIN_PLACEMENT_ZOOM,
+  PILL_RING_CLEARANCE_PX,
   PLACEMENT_ZOOM_EPSILON,
   RING_RADIUS_FACTORS,
+  expandRingRadiiForPills,
   farthestPinCornerDistance,
   placementRingRadii,
   placementZoomLimit,
@@ -119,5 +121,20 @@ describe('pure placement ring geometry', () => {
     const limit = placementZoomLimit(100, 340);
     expect(limit + PLACEMENT_ZOOM_EPSILON).toBeGreaterThan(limit);
     expect(limit).not.toBeGreaterThan(limit + PLACEMENT_ZOOM_EPSILON);
+  });
+
+  it('expands rings uniformly past the longest external pill while keeping spacing', () => {
+    const base = placementRingRadii(100);
+    expect(expandRingRadiiForPills(base, 0)).toEqual(base);
+    expect(expandRingRadiiForPills(base, 80)).toEqual(base);
+    expect(expandRingRadiiForPills(base, base.high - PILL_RING_CLEARANCE_PX)).toEqual(base);
+
+    const expanded = expandRingRadiiForPills(base, 220);
+    expect(expanded.high).toBeCloseTo(220 + PILL_RING_CLEARANCE_PX, 9);
+    expect(expanded.medium - expanded.high).toBeCloseTo(base.medium - base.high, 9);
+    expect(expanded.low - expanded.medium).toBeCloseTo(base.low - base.medium, 9);
+
+    expect(expandRingRadiiForPills(base, Number.NaN)).toEqual(base);
+    expect(expandRingRadiiForPills(base, -10)).toEqual(base);
   });
 });

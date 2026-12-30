@@ -204,7 +204,14 @@ export function assignPinWithSwap(
     getChipMuxModel(chip) === 'remap-group' &&
     match.remapId !== undefined
   ) {
-    next.activeRemaps = { ...(next.activeRemaps ?? {}), [assignment.peripheral]: match.remapId };
+    const currentRemap = state.activeRemaps?.[assignment.peripheral];
+    if (
+      match.remapId !== 0 ||
+      movedFrom.length > 0 ||
+      (currentRemap !== undefined && currentRemap !== 0)
+    ) {
+      next.activeRemaps = { ...(next.activeRemaps ?? {}), [assignment.peripheral]: match.remapId };
+    }
   }
 
   // Move the custom label only when the target pin is unlabeled and there is a

@@ -201,7 +201,6 @@ export function assignPinWithSwap(
   };
 
   if (
-    movedFrom.length > 0 &&
     getChipMuxModel(chip) === 'remap-group' &&
     match.remapId !== undefined
   ) {

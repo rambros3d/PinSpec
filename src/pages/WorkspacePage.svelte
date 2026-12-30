@@ -365,6 +365,7 @@
           <CombinedSidebar
             chip={workspaceStore.chip}
             assignments={workspaceStore.state.assignments}
+            locked={workspaceStore.state.locked}
             peripheralModes={workspaceStore.state.peripheralModes}
             peripheralStatus={workspaceStore.report.peripheralStatus}
             activeRemaps={workspaceStore.state.activeRemaps ?? {}}
@@ -372,6 +373,7 @@
             onModeChange={(p, m) => workspaceStore.setPeripheralMode(p, m)}
             onRemapChange={(p, id) => workspaceStore.setActiveRemap(p, id)}
             onToggleSignal={(p, s) => workspaceStore.toggleSignal(p, s)}
+            onAssignPin={(pos, a) => workspaceStore.assignPin(pos, a)}
             onFocusPin={(pos) => workspaceStore.focusPin(pos)}
           />
         </div>

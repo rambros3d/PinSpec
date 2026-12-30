@@ -145,7 +145,9 @@ describe('peripheral configuration detail and RP PIO panel', () => {
     const detail = readSource('src/components/workspace/PeripheralDetail.svelte');
     expect(detail).toContain('pInfo.remaps && pInfo.remaps.length > 1');
     expect(detail).toContain('registerNote');
-    expect(detail).toContain('summarizeRemapSignals');
+    expect(detail).toContain('buildSignalPinOptions');
+    expect(detail).toContain('data-signal-pin-chip');
+    expect(detail).not.toContain('summarizeRemapSignals');
     expect(detail).toContain('onRemapChange');
     expect(detail).toContain('PinTagPills');
     expect(summarizeRemapSignals({ TX: 'PB6', RX: 'PB7' })).toBe('TX:PB6, RX:PB7');

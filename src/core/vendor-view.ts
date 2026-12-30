@@ -4,14 +4,19 @@
  * cover vendor badges, RP GPIOBASE windows and remap summaries.
  */
 
-import type {
-  CatalogIndexEntry,
-  CatalogMeta,
-  PeripheralKind,
-  PeripheralStatus,
-  PinSignal,
-  PinTag,
-  VendorId,
+import {
+  formatMuxLabel,
+  getChipMuxModel,
+  isFlexibleRoutingMux,
+  type CatalogIndexEntry,
+  type CatalogMeta,
+  type ChipData,
+  type PeripheralKind,
+  type PeripheralStatus,
+  type PinAssignment,
+  type PinSignal,
+  type PinTag,
+  type VendorId,
 } from './types';
 
 /** Stable identifiers of the peripheral categories shown in the workspace tree. */
@@ -245,3 +250,125 @@ export function catalogPackageKinds(entries: CatalogIndexEntry[]): string[] {
   }
   return Array.from(kinds).sort();
 }
+
+/** Maximum inline pin chips rendered per signal on flexible pin-matrix chips. */
+export const MAX_INLINE_SIGNAL_PINS = 8;
+
+/** One clickable pin candidate shown inline beside a peripheral signal name. */
+export interface SignalPinOption {
+  pos: string;
+  pinName: string;
+  assignment: PinAssignment;
+  muxLabel: string;
+  remapId?: number;
+  active: boolean;
+  occupiedBy?: string;
+  locked: boolean;
+}
+
+/** Bounded candidate list plus omitted count for flexible-matrix peripherals. */
+export interface SignalPinOptionList {
+  options: SignalPinOption[];
+  overflowCount: number;
+}
+
+/**
+ * Collect available physical I/O pins for every signal of one peripheral across
+ * all remap groups. Deduplicates repeated pins per signal (preferring the
+ * active remap group when present), keeps stable remap/pin ordering, and bounds
+ * flexible-matrix chips while always keeping any assigned pin visible.
+ */
+export function buildSignalPinOptions(
+  chip: ChipData,
+  peripheralName: string,
+  assignments: Record<string, PinAssignment>,
+  locked: Record<string, boolean>,
+  activeRemapId?: number,
+  maxItems = MAX_INLINE_SIGNAL_PINS,
+): Map<string, SignalPinOptionList> {
+  const muxModel = getChipMuxModel(chip);
+  const flexible = isFlexibleRoutingMux(muxModel);
+  const bySignal = new Map<string, Map<string, SignalPinOption>>();
+
+  for (const pin of chip.pins) {
+    if (pin.type !== 'io') continue;
+    const existing = assignments[pin.pos];
+    const isLocked = Boolean(locked[pin.pos]);
+
+    for (const sig of pin.signals) {
+      if (sig.peripheral !== peripheralName) continue;
+      let perPin = bySignal.get(sig.signal);
+      if (!perPin) {
+        perPin = new Map<string, SignalPinOption>();
+        bySignal.set(sig.signal, perPin);
+      }
+
+      const active =
+        existing?.peripheral === peripheralName && existing?.signal === sig.signal;
+      const occupiedBy =
+        !active && existing
+          ? existing.peripheral === 'GPIO'
+            ? 'GPIO'
+            : `${existing.peripheral}_${existing.signal}`
+          : undefined;
+      const candidate: SignalPinOption = {
+        pos: pin.pos,
+        pinName: pin.name,
+        assignment: {
+          peripheral: peripheralName,
+          signal: sig.signal,
+          af: sig.af,
+          ...(sig.funcLabel !== undefined ? { funcLabel: sig.funcLabel } : {}),
+          ...(sig.remapId !== undefined ? { remapId: sig.remapId } : {}),
+          ...(sig.resourceId !== undefined ? { resourceId: sig.resourceId } : {}),
+        },
+        muxLabel: formatMuxLabel(sig, muxModel),
+        ...(sig.remapId !== undefined ? { remapId: sig.remapId } : {}),
+        active,
+        ...(occupiedBy !== undefined ? { occupiedBy } : {}),
+        locked: isLocked,
+      };
+
+      const prev = perPin.get(pin.pos);
+      if (!prev) {
+        perPin.set(pin.pos, candidate);
+      } else if (activeRemapId !== undefined) {
+        const prevMatches = prev.remapId === activeRemapId;
+        const nextMatches = candidate.remapId === activeRemapId;
+        if (nextMatches && !prevMatches) perPin.set(pin.pos, candidate);
+      } else if (
+        candidate.remapId !== undefined &&
+        (prev.remapId === undefined || candidate.remapId < prev.remapId)
+      ) {
+        perPin.set(pin.pos, candidate);
+      }
+    }
+  }
+
+  const result = new Map<string, SignalPinOptionList>();
+  for (const [signal, perPin] of bySignal.entries()) {
+    const sorted = Array.from(perPin.values()).sort((a, b) => {
+      const ra = a.remapId ?? Number.MAX_SAFE_INTEGER;
+      const rb = b.remapId ?? Number.MAX_SAFE_INTEGER;
+      if (ra !== rb) return ra - rb;
+      return a.pinName.localeCompare(b.pinName, undefined, { numeric: true });
+    });
+
+    if (flexible && sorted.length > maxItems) {
+      const activeIdx = sorted.findIndex((option) => option.active);
+      let options = sorted.slice(0, maxItems);
+      if (activeIdx >= maxItems) {
+        options = [...sorted.slice(0, Math.max(0, maxItems - 1)), sorted[activeIdx]];
+      }
+      result.set(signal, {
+        options,
+        overflowCount: sorted.length - options.length,
+      });
+    } else {
+      result.set(signal, { options: sorted, overflowCount: 0 });
+    }
+  }
+
+  return result;
+}
+

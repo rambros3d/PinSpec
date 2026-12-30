@@ -20,11 +20,13 @@
     peripheralStatus: Record<string, PeripheralStatus>;
     peripheralModes: Record<string, string>;
     assignments: Record<string, PinAssignment>;
+    locked?: Record<string, boolean>;
     activeRemaps: Record<string, number>;
     onSelectPeripheral: (name: string) => void;
     onModeChange: (peripheralName: string, modeId: string) => void;
     onRemapChange: (peripheralName: string, remapId: number) => void;
     onToggleSignal: (peripheralName: string, signal: string) => void;
+    onAssignPin?: (pos: string, assignment: PinAssignment) => void;
     onFocusPin: (pos: string) => void;
   }
 
@@ -33,11 +35,13 @@
     peripheralStatus,
     peripheralModes,
     assignments,
+    locked = {},
     activeRemaps,
     onSelectPeripheral,
     onModeChange,
     onRemapChange,
     onToggleSignal,
+    onAssignPin,
     onFocusPin,
   }: Props = $props();
 
@@ -118,12 +122,14 @@
         {chip}
         peripheralName={viewPreferences.selectedPeripheral}
         {assignments}
+        {locked}
         {peripheralModes}
         {peripheralStatus}
         {activeRemaps}
         {onModeChange}
         {onRemapChange}
         {onToggleSignal}
+        {onAssignPin}
         {onFocusPin}
       />
     </div>
